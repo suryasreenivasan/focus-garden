@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Growing… · Focus Garden</title>
+  <link rel="icon" href="icons/icon-32.png">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/blocked.css">
+  <script type="module" src="scripts/blocked.js"></script>
+</head>
+<body>
+  <main class="wrap">
+    <div class="plant-wrap" id="plant"></div>
+    <div class="copy">
+      <p class="eyebrow" id="eyebrow">Focus Garden</p>
+      <h1 id="title">This site can wait.</h1>
+      <p class="lead" id="lead"></p>
+      <div class="timer" id="timer-box">
+        <span class="timer-label">Time left</span>
+        <span class="timer-value" id="timer" aria-hidden="true">--:--</span>
+        <span class="visually-hidden" id="timer-sr" aria-live="polite" aria-atomic="true"></span>
+      </div>
+      <div class="actions" id="actions">
+        <button type="button" class="btn btn-primary" id="back">Back to studying</button>
+      </div>
+      <p class="tip" id="tip"></p>
+    </div>
+  </main>
+</body>
+</html>

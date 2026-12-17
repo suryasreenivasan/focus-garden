@@ -1,0 +1,109 @@
+"""Minimal Chrome DevTools Protocol client (stdlib only) for testing the extension in Edge."""
+import base64, json, os, socket, struct, subprocess, sys, time, urllib.request
+
+EDGE = os.environ.get("BROWSER", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
+PORT = 9400 + os.getpid() % 500
+
+
+class WS:
+    def __init__(self, url):
+        assert url.startswith("ws://")
+        hostport, path = url[5:].split("/", 1)
+        host, port = hostport.split(":")
+        self.s = socket.create_connection((host, int(port)))
+        self.s.settimeout(45)
+        key = base64.b64encode(os.urandom(16)).decode()
+        req = (f"GET /{path} HTTP/1.1\r\nHost: {hostport}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+               f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n")
+        self.s.sendall(req.encode())
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            buf += self.s.recv(4096)
+        head, self.rest = buf.split(b"\r\n\r\n", 1)
+        assert b" 101 " in head.split(b"\r\n")[0], head
+
+    def _read(self, n):
+        while len(self.rest) < n:
+            chunk = self.s.recv(1 << 20)
+            if not chunk:
+                raise EOFError
+            self.rest += chunk
+        out, self.rest = self.rest[:n], self.rest[n:]
+        return out
+
+    def send(self, text):
+        data = text.encode()
+        hdr = bytearray([0x81])
+        n = len(data)
+        if n < 126:
+            hdr.append(0x80 | n)
+        elif n < 65536:
+            hdr.append(0x80 | 126); hdr += struct.pack(">H", n)
+        else:
+            hdr.append(0x80 | 127); hdr += struct.pack(">Q", n)
+        mask = os.urandom(4)
+        hdr += mask
+        self.s.sendall(bytes(hdr) + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def recv(self):
+        msg = b""
+        while True:
+            b1, b2 = self._read(2)
+            n = b2 & 0x7F
+            if n == 126:
+                n = struct.unpack(">H", self._read(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._read(8))[0]
+            payload = self._read(n)
+            op = b1 & 0x0F
+            if op == 8:
+                raise EOFError
+            if op in (0, 1, 2):
+                msg += payload
+                if b1 & 0x80:
+                    return msg.decode()
+
+
+class CDP:
+    def __init__(self, ws_url):
+        self.ws = WS(ws_url)
+        self.id = 0
+        self.events = []
+
+    def send(self, method, params=None, session=None, timeout=30):
+        self.id += 1
+        mid = self.id
+        m = {"id": mid, "method": method, "params": params or {}}
+        if session:
+            m["sessionId"] = session
+        self.ws.send(json.dumps(m))
+        while True:
+            r = json.loads(self.ws.recv())
+            if r.get("id") == mid:
+                if "error" in r:
+                    raise RuntimeError(f"{method}: {r['error']}")
+                return r.get("result", {})
+            self.events.append(r)
+
+    def eval(self, session, expr):
+        r = self.send("Runtime.evaluate", {"expression": expr, "awaitPromise": True, "returnByValue": True}, session)
+        if "exceptionDetails" in r:
+            raise RuntimeError(json.dumps(r["exceptionDetails"])[:800])
+        return r["result"].get("value")
+
+
+def launch(ext, profile, headless=True):
+    args = [EDGE, f"--remote-debugging-port={PORT}", f"--user-data-dir={profile}",
+            f"--load-extension={ext}", f"--disable-extensions-except={ext}",
+            "--disable-features=DisableLoadExtensionCommandLineSwitch",
+            "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1280,900"]
+    if headless:
+        args.append("--headless=new")
+    p = subprocess.Popen(args + ["about:blank"])
+    for _ in range(120):
+        try:
+            v = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version"))
+            return p, v["webSocketDebuggerUrl"]
+        except Exception:
+            time.sleep(0.5)
+    raise RuntimeError("edge did not start")
