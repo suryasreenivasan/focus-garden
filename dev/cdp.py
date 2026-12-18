@@ -93,17 +93,23 @@ class CDP:
 
 
 def launch(ext, profile, headless=True):
-    args = [EDGE, f"--remote-debugging-port={PORT}", f"--user-data-dir={profile}",
-            f"--load-extension={ext}", f"--disable-extensions-except={ext}",
-            "--disable-features=DisableLoadExtensionCommandLineSwitch",
-            "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1280,900"]
-    if headless:
-        args.append("--headless=new")
-    p = subprocess.Popen(args + ["about:blank"])
-    for _ in range(120):
-        try:
-            v = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version"))
-            return p, v["webSocketDebuggerUrl"]
-        except Exception:
-            time.sleep(0.5)
+    """Start Edge with the extension loaded. Retries on a new port if the first try doesn't come up."""
+    global PORT
+    for attempt in range(3):
+        args = [EDGE, f"--remote-debugging-port={PORT}", f"--user-data-dir={profile}",
+                f"--load-extension={ext}", f"--disable-extensions-except={ext}",
+                "--disable-features=DisableLoadExtensionCommandLineSwitch",
+                "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1280,900"]
+        if headless:
+            args.append("--headless=new")
+        p = subprocess.Popen(args + ["about:blank"])
+        for _ in range(60):
+            try:
+                v = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version", timeout=3))
+                return p, v["webSocketDebuggerUrl"]
+            except Exception:
+                time.sleep(0.5)
+        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+        PORT += 37
+        time.sleep(2)
     raise RuntimeError("edge did not start")

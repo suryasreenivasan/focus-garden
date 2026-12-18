@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Focus Garden",
   "short_name": "Focus Garden",
-  "version": "1.0.0",
-  "description": "A focus timer that grows a garden. Block distracting sites while you study; every finished session grows a plant.",
+  "version": "1.1.0",
+  "description": "A cozy focus game: plant a seed, stay focused while it grows, and fill your garden. Distracting sites nap until it blooms.",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon-16.png",
@@ -24,12 +24,24 @@
     "type": "module"
   },
   "options_page": "garden.html",
-  "permissions": ["storage", "alarms", "declarativeNetRequest", "notifications"],
-  "optional_host_permissions": ["*://*/*"],
+  "permissions": [
+    "storage",
+    "alarms",
+    "declarativeNetRequest",
+    "notifications",
+    "offscreen"
+  ],
+  "optional_host_permissions": [
+    "*://*/*"
+  ],
   "web_accessible_resources": [
     {
-      "resources": ["blocked.html"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "blocked.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ]
 }

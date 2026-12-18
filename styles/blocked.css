@@ -3,7 +3,8 @@ body {
   display: grid;
   place-items: center;
   background:
-    radial-gradient(80% 60% at 50% 100%, var(--green-soft) 0%, transparent 70%),
+    radial-gradient(70% 50% at 20% 100%, var(--green-soft) 0%, transparent 70%),
+    radial-gradient(60% 50% at 90% 0%, var(--pink-soft) 0%, transparent 70%),
     var(--bg);
 }
 
@@ -20,9 +21,13 @@ body {
 }
 
 .plant-wrap {
-  aspect-ratio: 120 / 150;
+  aspect-ratio: 1;
   width: 100%;
-  filter: drop-shadow(0 10px 24px rgba(60, 50, 20, 0.12));
+  padding: 18px 22px 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #fff 0%, #fff4e6 70%);
+  border: 2px solid #5a3f33;
+  box-shadow: 0 6px 0 rgba(90, 63, 51, 0.15);
 }
 
 .eyebrow {
@@ -33,7 +38,7 @@ body {
   color: var(--green);
   margin-bottom: 8px;
 }
-h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -0.02em; margin-bottom: 12px; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px; }
 .lead { font-size: 1.1rem; color: var(--ink-2); margin-bottom: 22px; }
 .lead strong { color: var(--ink); }
 
@@ -43,8 +48,8 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -0.02em; margin-bott
   padding: 12px 20px;
   border-radius: var(--radius);
   background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  border: 2px solid #5a3f33;
+  box-shadow: 0 4px 0 rgba(90, 63, 51, 0.15);
   margin-bottom: 22px;
 }
 .timer[hidden] { display: none; }
@@ -54,3 +59,9 @@ h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); letter-spacing: -0.02em; margin-bott
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 @media (max-width: 640px) { .actions { justify-content: center; } }
 .tip { font-size: 0.9rem; color: var(--ink-3); max-width: 40ch; }
+
+.plant-wrap .plant { height: 100%; width: auto; margin: 0 auto; }
+@media (prefers-color-scheme: dark) { .plant-wrap { background: radial-gradient(circle at 50% 40%, #4a3a55 0%, #33283b 70%); } }
+
+.safety { margin-top: 18px; max-width: 46ch; font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+.safety a { color: inherit; font-weight: 800; }

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Focus Garden · plant preview</title>
+  <!-- Dev only: shows every species at each growth stage, every pot and every squishy. Serve the repo root (python -m http.server) and open /dev/preview.html. -->
+  <link rel="stylesheet" href="../styles/base.css">
+  <style>
+    body { padding: 20px; }
+    .row { display: flex; gap: 6px; align-items: end; margin-bottom: 10px; }
+    .row .plant { width: 110px; }
+    h2 { font-size: 0.9rem; margin: 12px 0 4px; }
+    .squish-row .squishy { width: 90px; }
+  </style>
+  <script type="module">
+    import { plantSVG, SPECIES_IDS, potOnlySVG } from '../lib/plants.js';
+    import { POT_IDS } from '../lib/catalog.js';
+    import { SQUISHIES, squishySVG } from '../lib/squishies.js';
+    let html = '';
+    SPECIES_IDS.forEach((sp, i) => {
+      html += `<h2>${sp}</h2><div class="row">`;
+      for (const g of [0, 0.15, 0.4, 0.6, 0.8, 1]) html += plantSVG({ species: sp, seed: 40 + i * 7, pot: POT_IDS[i % POT_IDS.length], growth: g, state: g === 0 ? 'idle' : g === 1 ? 'grown' : 'growing', sparkle: true });
+      html += plantSVG({ species: sp, seed: 40 + i * 7, pot: POT_IDS[(i + 3) % POT_IDS.length], growth: 0.8, state: 'wilted' });
+      html += '</div>';
+    });
+    html += '<h2>pots</h2><div class="row">' + POT_IDS.map((p) => potOnlySVG(p)).join('') + '</div>';
+    html += '<h2>squishies</h2><div class="row squish-row">' + SQUISHIES.map((q) => squishySVG(q.id)).join('') + '</div>';
+    document.getElementById('out').innerHTML = html;
+  </script>
+</head>
+<body><div id="out"></div></body>
+</html>

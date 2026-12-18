@@ -10,7 +10,10 @@
 <body>
   <header class="top">
     <span class="brand"><img src="icons/icon-32.png" alt="">Focus Garden</span>
-    <button type="button" class="btn btn-ghost" id="open-garden">My garden <span aria-hidden="true">&rarr;</span></button>
+    <span class="pills">
+      <span class="pill" id="coins" title="Coins: earn them by finishing focus sessions"></span>
+      <span class="pill level" id="level"></span>
+    </span>
   </header>
 
   <main>
@@ -20,11 +23,32 @@
         <circle class="ring-fill" id="ring-fill" cx="80" cy="80" r="74" pathLength="100"/>
       </svg>
       <div class="stage-plant" id="plant"></div>
+      <div class="buddy" id="buddy" aria-hidden="true"></div>
+      <div class="burst" id="burst" aria-hidden="true"></div>
     </div>
 
-    <!-- Idle: pick a length and start -->
+    <!-- Idle: choose a seed and plant it -->
     <section id="view-idle" class="view" hidden>
-      <h1 class="headline">Ready to grow something?</h1>
+      <h1 class="headline">What will you grow?</h1>
+
+      <fieldset class="tray-wrap">
+        <legend class="visually-hidden">Choose a seed</legend>
+        <div class="tray" id="seed-tray"></div>
+      </fieldset>
+
+      <div class="buy" id="buy" hidden>
+        <p id="buy-text"></p>
+        <div class="row">
+          <button type="button" class="btn btn-pink" id="buy-yes"></button>
+          <button type="button" class="btn btn-secondary" id="buy-no">Not now</button>
+        </div>
+      </div>
+
+      <p class="pot-line">
+        <span id="pot-name"></span>
+        <button type="button" class="link" id="change-pot">Change pot</button>
+      </p>
+
       <fieldset class="presets">
         <legend class="visually-hidden">Session length</legend>
         <div class="chips" id="chips"></div>
@@ -33,7 +57,8 @@
         <label>Focus <input type="number" id="custom-focus" min="1" max="180" inputmode="numeric"> min</label>
         <label>Break <input type="number" id="custom-break" min="1" max="60" inputmode="numeric"> min</label>
       </div>
-      <button type="button" class="btn btn-primary btn-block" id="start">Start focusing</button>
+
+      <button type="button" class="btn btn-primary btn-block big" id="start">Plant &amp; focus</button>
       <p class="hint" id="block-hint"></p>
     </section>
 
@@ -42,20 +67,22 @@
       <p class="phase" id="phase-label"></p>
       <p class="clock" id="clock" aria-hidden="true">00:00</p>
       <p class="visually-hidden" id="clock-sr" aria-live="polite" aria-atomic="true"></p>
+      <p class="cheer" id="cheer"></p>
       <div id="stop-area">
         <button type="button" class="btn btn-secondary btn-block" id="stop">Give up</button>
       </div>
       <div class="confirm" id="confirm" role="alertdialog" aria-modal="false" aria-labelledby="confirm-text" hidden>
         <p id="confirm-text"></p>
         <div class="row">
-          <button type="button" class="btn btn-primary" id="keep-going">Keep going</button>
+          <button type="button" class="btn btn-primary" id="keep-going">Keep growing</button>
           <button type="button" class="btn btn-danger" id="confirm-stop">Give up</button>
         </div>
       </div>
     </section>
 
-    <!-- Result: grown / wilted / break over -->
+    <!-- Result: bloomed / wilted / break over -->
     <section id="view-result" class="view" hidden>
+      <div class="rewards" id="rewards"></div>
       <h1 class="headline" id="result-title" tabindex="-1"></h1>
       <p class="sub" id="result-text"></p>
       <div class="stack">
@@ -64,9 +91,31 @@
       </div>
     </section>
 
+    <!-- Focus sounds: always available, in every view -->
+    <section class="sound-bar" aria-labelledby="sound-label">
+      <div class="sound-row">
+        <button type="button" class="sound-play" id="sound-play" aria-pressed="false"></button>
+        <button type="button" class="sound-now" id="sound-toggle" aria-expanded="false" aria-controls="sound-picker">
+          <span class="sound-kicker" id="sound-label">Focus sounds</span>
+          <span class="sound-name" id="sound-name"></span>
+        </button>
+        <input type="range" class="sound-vol" id="sound-vol" min="0" max="100" step="5" aria-label="Sound volume">
+      </div>
+      <div class="sound-picker" id="sound-picker" hidden>
+        <fieldset class="sound-chips" id="sound-chips">
+          <legend class="visually-hidden">Pick a sound</legend>
+        </fieldset>
+        <label class="sound-auto"><input type="checkbox" id="sound-auto"> Play automatically when I start focusing</label>
+        <p class="hint">Want your own music? <a href="#" id="sound-more">Add music files or allow a music site</a></p>
+      </div>
+    </section>
+
     <p class="error" id="error" role="alert" hidden></p>
   </main>
 
-  <footer class="today" id="today"></footer>
+  <footer class="today">
+    <div id="today"></div>
+    <button type="button" class="btn btn-secondary garden-btn" id="open-garden">Visit my garden <span aria-hidden="true">&rarr;</span></button>
+  </footer>
 </body>
 </html>

@@ -25,6 +25,9 @@ $('tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
 let state = null;
 let lastKey = '';
 let lastMinute = null;
+let restoring = false;
+
+$('safe-remove').href = chrome.runtime.getURL('garden.html#remove');
 
 $('back').addEventListener('click', async () => {
   if (history.length > 1) {
@@ -44,12 +47,12 @@ function render() {
     const left = Math.max(0, session.endsAt - now);
     const progress = Math.min(1, (now - session.startedAt) / total);
     const name = speciesName(session.species).toLowerCase();
-    $('title').textContent = `${site} can wait.`;
+    $('title').textContent = `Shh… ${site} is napping.`;
     $('lead').innerHTML = '';
     $('lead').append(
       'Your ',
       Object.assign(document.createElement('strong'), { textContent: name }),
-      ` is ${Math.round(progress * 100)}% grown. Stay with it and it will bloom.`,
+      ` is ${Math.round(progress * 100)}% grown. Stay with it and it will bloom (and you'll earn coins)!`,
     );
     $('timer-box').hidden = false;
     $('timer').textContent = formatClock(left);
@@ -66,15 +69,22 @@ function render() {
       $('plant').innerHTML = plantSVG({
         species: session.species,
         seed: session.seed,
+        pot: session.pot,
         growth,
         state: 'growing',
         label: `Your ${name}, ${Math.round(progress * 100)}% grown`,
       });
     }
   } else {
-    // Session ended (or was stopped) while this tab was open: let them through.
+    // Focus is over: put this tab back where it was. (The background also does this for every
+    // napping tab; this covers tabs that were asleep and only load now.)
+    if (/^https?:\/\//i.test(original) && !restoring) {
+      restoring = true;
+      location.replace(original);
+    }
     $('eyebrow').textContent = 'Session complete';
-    $('title').textContent = 'Nice work. You are free!';
+    const lastStatus = [...(state?.history || [])].reverse()[0]?.status;
+    $('title').textContent = lastStatus === 'grown' ? 'Your plant bloomed. You are free!' : 'Focus session over.';
     $('lead').textContent = host ? `Focus time is over, so ${host} is unblocked again.` : 'Focus time is over.';
     $('timer-box').hidden = true;
     document.title = 'Focus Garden';
@@ -96,8 +106,10 @@ function render() {
         ? plantSVG({
             species: last.species,
             seed: last.seed,
-            growth: 1,
+            pot: last.pot,
+            growth: last.status === 'wilted' ? 0.7 : 1,
             state: last.status,
+            sparkle: true,
             label: `Your ${speciesName(last.species).toLowerCase()}`,
           })
         : '';

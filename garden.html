@@ -16,9 +16,16 @@
       <span class="brand"><img src="icons/icon-32.png" alt="">Focus Garden</span>
       <nav aria-label="Page sections">
         <a href="#garden">Garden</a>
-        <a href="#stats">Stats</a>
+        <a href="#shop">Shop</a>
+        <a href="#stickers">Stickers</a>
+        <a href="#journal">Journal</a>
+        <a href="#music">Music</a>
         <a href="#settings">Settings</a>
       </nav>
+      <span class="pills">
+        <span class="pill" id="coins"></span>
+        <span class="pill level" id="level-pill"></span>
+      </span>
     </div>
   </header>
 
@@ -26,9 +33,9 @@
     <section class="welcome card" id="welcome" aria-labelledby="welcome-title" hidden>
       <div class="welcome-art" id="welcome-art"></div>
       <div>
-        <h1 id="welcome-title">Welcome to your garden</h1>
-        <p>Start a focus session from the toolbar button. While it runs, the sites on your block list are paused. Finish the session and a new plant grows here; give up early and it wilts.</p>
-        <p id="perm-text">To show a friendly page with your timer (instead of Chrome's plain error page) when you open a blocked site, Focus Garden needs access to <strong>only the sites on your block list</strong>. It never reads or changes any other site.</p>
+        <h1 id="welcome-title">Welcome to your garden!</h1>
+        <p>Pick a seed in the toolbar popup and press <strong>Plant</strong>. Stay focused until the timer ends and it blooms here, plus you earn coins for new seeds and pots. Give up early and it wilts.</p>
+        <p id="perm-text">While a seed grows, distracting sites take a nap. To show a cute "this can wait" page with your timer (instead of Chrome's plain error page), Focus Garden needs access to <strong>only the sites on your block list</strong>. It never reads or changes any other site.</p>
         <div class="row">
           <button type="button" class="btn btn-primary" id="grant">Allow for my block list</button>
           <button type="button" class="btn btn-ghost" id="dismiss-welcome">Not now</button>
@@ -37,44 +44,168 @@
       </div>
     </section>
 
-    <section class="tiles" aria-label="Summary">
-      <div class="tile card"><span class="tile-value" id="t-streak">0</span><span class="tile-label">day streak</span></div>
-      <div class="tile card"><span class="tile-value" id="t-best">0</span><span class="tile-label">best streak</span></div>
-      <div class="tile card"><span class="tile-value" id="t-time">0 min</span><span class="tile-label">total focus time</span></div>
-      <div class="tile card"><span class="tile-value" id="t-grown">0</span><span class="tile-label">plants grown</span></div>
+    <!-- The garden itself -->
+    <section id="garden" class="block" aria-labelledby="garden-title">
+      <div class="meadow" id="meadow">
+        <svg class="scene" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--sky-top)"/><stop offset="1" stop-color="var(--sky-bottom)"/>
+            </linearGradient>
+            <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--grass)"/><stop offset="1" stop-color="var(--grass-2)"/>
+            </linearGradient>
+          </defs>
+          <rect width="1200" height="640" fill="url(#sky)"/>
+          <g class="night-only" fill="#fff">
+            <circle cx="120" cy="60" r="2"/><circle cx="260" cy="120" r="1.5"/><circle cx="410" cy="50" r="2.2"/><circle cx="560" cy="140" r="1.4"/>
+            <circle cx="690" cy="70" r="1.8"/><circle cx="820" cy="40" r="1.4"/><circle cx="1110" cy="150" r="2"/><circle cx="330" cy="200" r="1.3"/>
+            <circle cx="760" cy="180" r="1.6"/><circle cx="60" cy="190" r="1.4"/><circle cx="1180" cy="60" r="1.4"/><circle cx="480" cy="230" r="1.2"/>
+          </g>
+          <g class="clouds" fill="#fff" stroke="#5a3f33" stroke-width="3">
+            <path class="cloud-a" d="M150 150 c-30 0 -30 -38 0 -38 c4 -30 50 -34 58 -6 c22 -10 46 6 40 26 c20 4 16 18 -2 18Z"/>
+            <path class="cloud-b" d="M470 200 c-24 0 -24 -30 0 -30 c4 -24 40 -26 46 -4 c18 -8 36 4 32 20 c16 4 12 14 -2 14Z"/>
+          </g>
+          <path d="M0 300 C140 230 260 250 380 285 C520 220 640 230 780 280 C900 230 1050 220 1200 270 V640 H0Z" fill="var(--hill-far)"/>
+          <g fill="var(--tree)" stroke="#5a3f33" stroke-width="3">
+            <rect x="56" y="262" width="8" height="34" fill="#a9785a"/><circle cx="60" cy="254" r="22"/>
+            <rect x="1128" y="250" width="8" height="34" fill="#a9785a"/><circle cx="1132" cy="240" r="26"/>
+            <rect x="1170" y="266" width="7" height="24" fill="#a9785a"/><circle cx="1173" cy="260" r="16"/>
+          </g>
+          <path d="M0 350 C180 300 330 320 500 345 C700 300 880 310 1200 340 V640 H0Z" fill="var(--hill-near)"/>
+          <g class="fence" stroke="#5a3f33" stroke-width="3" fill="var(--fence)">
+            <rect x="0" y="352" width="1200" height="9" rx="4"/><rect x="0" y="372" width="1200" height="9" rx="4"/>
+            <g id="posts"></g>
+          </g>
+          <path d="M0 390 C240 370 420 384 600 382 C820 380 980 372 1200 388 V640 H0Z" fill="url(#grass)" stroke="#5a3f33" stroke-width="3"/>
+          <g class="dots"></g>
+        </svg>
+        <div class="ambient" id="ambient" aria-hidden="true"></div>
+        <svg class="sun-svg day-night" viewBox="930 30 160 160" aria-hidden="true" focusable="false"><g class="sun">
+            <circle cx="1010" cy="110" r="70" fill="var(--sun-glow)"/>
+            <circle cx="1010" cy="110" r="46" fill="var(--sun)" stroke="#5a3f33" stroke-width="3"/>
+            <g class="day-only"><circle cx="996" cy="106" r="4" fill="#5a3f33"/><circle cx="1024" cy="106" r="4" fill="#5a3f33"/>
+              <path d="M1003 118 q7 7 14 0" fill="none" stroke="#5a3f33" stroke-width="3" stroke-linecap="round"/>
+              <ellipse cx="985" cy="120" rx="7" ry="4" fill="#f590a6" opacity="0.6"/><ellipse cx="1035" cy="120" rx="7" ry="4" fill="#f590a6" opacity="0.6"/></g>
+            <g class="night-only"><circle cx="1026" cy="96" r="10" fill="var(--sky-top)" opacity="0.35"/><circle cx="998" cy="124" r="6" fill="var(--sky-top)" opacity="0.25"/></g>
+          </g></svg>
+
+
+        <div class="meadow-head">
+          <div class="title-card">
+            <h1 id="garden-title">Your garden</h1>
+            <p id="level-title"></p>
+          </div>
+          <div class="head-right">
+            <div class="level-card">
+              <div class="level-bar" role="progressbar" id="level-bar" aria-valuemin="0" aria-valuemax="100"><span id="level-fill"></span></div>
+              <p class="small" id="level-next"></p>
+            </div>
+            <button type="button" class="btn btn-secondary fs-btn" id="fullscreen" aria-pressed="false">Full screen</button>
+          </div>
+        </div>
+        <div class="terraces" id="bed" aria-label="Plants in your garden"></div>
+        <div class="decor-layer" id="decor" aria-label="Squishies in your garden"></div>
+        <p class="meadow-foot" id="meadow-foot"></p>
+      </div>
+      <p class="muted small decor-hint" id="decor-hint"></p>
     </section>
 
-    <section id="garden" class="block" aria-labelledby="garden-title">
+    <!-- Shop -->
+    <section id="shop" class="block" aria-labelledby="shop-title">
       <div class="block-head">
-        <h2 id="garden-title">Your garden</h2>
-        <p class="muted" id="garden-sub"></p>
+        <h2 id="shop-title">Shop</h2>
+        <p class="muted">Earn 1 coin per focus minute, plus 5 for your first plant each day.</p>
       </div>
-      <div id="shelves"></div>
+      <p class="shop-msg" id="shop-msg" role="status" aria-live="polite"></p>
+      <h3 class="shelf-title">Seeds</h3>
+      <ul class="shop-grid seeds" id="shop-seeds"></ul>
+      <h3 class="shelf-title">Pots</h3>
+      <ul class="shop-grid pots" id="shop-pots"></ul>
+      <h3 class="shelf-title">Squishies <span class="muted small">decorate your garden: drag them anywhere, tap to squish</span></h3>
+      <ul class="shop-grid squishies" id="shop-squishies"></ul>
+    </section>
+
+    <!-- Stickers -->
+    <section id="stickers" class="block card pad" aria-labelledby="stickers-title">
+      <div class="block-head">
+        <h2 id="stickers-title">Sticker book</h2>
+        <p class="muted" id="sticker-count"></p>
+      </div>
+      <ul class="stickers" id="sticker-list"></ul>
+    </section>
+
+    <!-- Journal: stats + history -->
+    <section id="journal" class="block" aria-labelledby="journal-title">
+      <h2 id="journal-title" class="block-head">Focus journal</h2>
+      <div class="tiles">
+        <div class="tile card"><span class="tile-value" id="t-streak">0</span><span class="tile-label">day streak</span></div>
+        <div class="tile card"><span class="tile-value" id="t-best">0</span><span class="tile-label">best streak</span></div>
+        <div class="tile card"><span class="tile-value" id="t-time">0 min</span><span class="tile-label">total focus time</span></div>
+        <div class="tile card"><span class="tile-value" id="t-grown">0</span><span class="tile-label">plants grown</span></div>
+      </div>
+      <div class="card pad">
+        <div class="block-head">
+          <h3 id="stats-title">Last 14 days</h3>
+          <div class="seg" role="radiogroup" aria-label="Chart measure">
+            <button type="button" role="radio" aria-checked="true" data-measure="minutes">Minutes</button>
+            <button type="button" role="radio" aria-checked="false" data-measure="sessions">Plants</button>
+          </div>
+        </div>
+        <div id="chart" class="chart"></div>
+        <table class="visually-hidden" id="chart-table">
+          <caption>Focus per day, last 14 days</caption>
+          <thead><tr><th scope="col">Day</th><th scope="col">Plants grown</th><th scope="col">Minutes focused</th><th scope="col">Wilted</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="days"></div>
       <button type="button" class="btn btn-secondary" id="more" hidden>Show older days</button>
     </section>
 
-    <section id="stats" class="block card pad" aria-labelledby="stats-title">
+    <!-- Settings -->
+    <section id="music" class="block" aria-labelledby="music-title">
       <div class="block-head">
-        <h2 id="stats-title">Last 14 days</h2>
-        <div class="seg" role="radiogroup" aria-label="Chart measure">
-          <button type="button" role="radio" aria-checked="true" data-measure="minutes">Minutes</button>
-          <button type="button" role="radio" aria-checked="false" data-measure="sessions">Sessions</button>
+        <h2 id="music-title">Music</h2>
+        <p class="muted small">Calm sounds while your plant grows. Everything plays right here in your browser.</p>
+      </div>
+      <div class="music-grid">
+        <div class="card pad">
+          <h3>Calming sounds</h3>
+          <p class="muted small">Made live on your computer, so they never repeat exactly. Tap one to listen.</p>
+          <ul class="sound-tiles" id="sound-tiles"></ul>
+          <label class="music-vol">Volume <input type="range" id="m-vol" min="0" max="100" step="5"></label>
+          <label class="check"><input type="checkbox" id="m-auto"> Play automatically when I start focusing</label>
+          <label class="check"><input type="checkbox" id="m-breaks"> Keep playing during breaks</label>
+        </div>
+        <div class="card pad">
+          <h3>Your own music</h3>
+          <p class="muted small">Add songs from your computer. They're saved only in this browser and play as a shuffled playlist when you pick <strong>My music</strong>.</p>
+          <label class="btn btn-primary file-btn">Add music files<input type="file" id="m-files" accept="audio/*" multiple></label>
+          <p class="error small" id="m-file-error" role="alert"></p>
+          <ul class="track-list" id="track-list"></ul>
+        </div>
+        <div class="card pad">
+          <h3>Music sites allowed during focus</h3>
+          <p class="muted small">Listen on a site that's blocked? Allow just its music part. For example, <strong>music.youtube.com</strong> keeps working while youtube.com naps.</p>
+          <form id="msite-form" class="add-form">
+            <label class="visually-hidden" for="msite-input">Music site to allow</label>
+            <input id="msite-input" type="text" placeholder="e.g. music.youtube.com" autocomplete="off" spellcheck="false">
+            <button type="submit" class="btn btn-primary">Allow</button>
+          </form>
+          <p class="error small" id="msite-error" role="alert"></p>
+          <div class="suggest" id="msite-suggest"></div>
+          <ul class="site-list" id="msite-list"></ul>
         </div>
       </div>
-      <div id="chart" class="chart"></div>
-      <table class="visually-hidden" id="chart-table">
-        <caption>Focus per day, last 14 days</caption>
-        <thead><tr><th scope="col">Day</th><th scope="col">Plants grown</th><th scope="col">Minutes focused</th><th scope="col">Wilted</th></tr></thead>
-        <tbody></tbody>
-      </table>
     </section>
 
     <section id="settings" class="block" aria-labelledby="settings-title">
       <h2 id="settings-title" class="block-head">Settings</h2>
       <div class="settings-grid">
         <div class="card pad">
-          <h3>Blocked while you focus</h3>
-          <p class="muted small" id="lock-note">Sites (and their subdomains) that are paused during a focus session. Breaks are never blocked.</p>
+          <h3>Sites that nap while you focus</h3>
+          <p class="muted small" id="lock-note">Sites (and their subdomains) paused during a focus session. Breaks are never blocked.</p>
           <form id="add-form" class="add-form">
             <label class="visually-hidden" for="add-input">Website to block</label>
             <input id="add-input" type="text" placeholder="e.g. youtube.com" autocomplete="off" spellcheck="false">
@@ -101,6 +232,13 @@
             <button type="button" class="btn btn-secondary" id="export">Download my data (JSON)</button>
             <button type="button" class="btn btn-danger" id="reset">Reset garden…</button>
           </div>
+
+          <h3 class="mt" id="remove">Removing Focus Garden</h3>
+          <p class="muted small">Chrome closes any tab that's napping when an extension is removed. This button brings every napping tab back to its page first, then asks Chrome to remove Focus Garden.</p>
+          <div class="row">
+            <button type="button" class="btn btn-secondary" id="safe-uninstall">Restore tabs &amp; remove safely…</button>
+          </div>
+          <p class="small muted" id="uninstall-msg" aria-live="polite"></p>
         </div>
       </div>
     </section>
@@ -108,7 +246,7 @@
 
   <dialog id="reset-dialog" aria-labelledby="reset-title">
     <h2 id="reset-title">Reset your garden?</h2>
-    <p>This deletes every plant, your streak and your history from this browser. It can't be undone. Your block list and timer settings are kept.</p>
+    <p>This deletes every plant, your coins, stickers, squishies, unlocked seeds and pots, and your history from this browser. It can't be undone. Your block list and timer settings are kept.</p>
     <form method="dialog" class="row">
       <button class="btn btn-secondary" value="cancel" autofocus>Keep my garden</button>
       <button class="btn btn-danger" value="reset">Delete everything</button>
