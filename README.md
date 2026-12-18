@@ -13,6 +13,10 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
   <img src="docs/screenshots/popup-bloomed.png" width="250" alt="Popup after a session: the plant bloomed with sparkles, +coins and a new sticker">
 </p>
 
+<p align="center"><b><a href="#install-unpacked">How to install</a></b> (with a step-by-step video) · <a href="docs/videos/showcase.mp4">Watch the 24-second tour</a></p>
+
+<p align="center"><a href="docs/videos/showcase.mp4"><img src="docs/videos/showcase-poster.jpg" width="640" alt="Focus Garden tour video: plant a seed, stay focused, distracting sites nap, and every plant joins your garden. Click to play."></a></p>
+
 ## How it plays
 
 1. **Pick a seed** in the popup: daisy, tulip, or a mystery "Surprise" seed. More seeds unlock with coins.
@@ -54,14 +58,20 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
 
 ## Install (unpacked)
 
-Focus Garden isn't on the Chrome Web Store yet. You can load it straight from this folder:
+Focus Garden isn't on the Chrome Web Store yet. You can load it straight from a folder on your computer. **[Watch the install video](docs/videos/install-tutorial.mp4)** (1.5 min, every step shown), or follow the quick version:
 
-1. Download the code: **Code → Download ZIP** on GitHub (then unzip it), or `git clone` the repo.
+<p align="center"><a href="docs/videos/install-tutorial.mp4"><img src="docs/videos/install-tutorial.gif" width="640" alt="Install steps: Code, Download ZIP, chrome://extensions, Developer mode, Load unpacked, pick the folder with manifest.json"></a></p>
+
+1. Download the code: **Code → Download ZIP** on GitHub, then unzip it (Windows: right-click → **Extract All**; Mac: double-click). Or `git clone` the repo.
 2. In Chrome, go to `chrome://extensions`.
 3. Turn on **Developer mode** (top-right switch).
-4. Click **Load unpacked** and choose the `focus-garden` folder (the one that contains `manifest.json`).
+4. Click **Load unpacked** and choose the folder that contains `manifest.json`. After **Extract All** on Windows that's usually the *second* `focus-garden-main` folder, inside the first one. If Chrome says the manifest is missing, you picked the outer folder.
 5. A welcome tab opens. Click **Allow for my block list** if you want the cute blocked page (see below).
 6. Pin it: click the puzzle-piece icon in the toolbar, then the pin next to Focus Garden.
+
+Keep the folder where it is: Chrome loads Focus Garden from it, so deleting or moving it breaks the extension.
+
+**Updating:** put the new version's files in the same folder, then press **Reload** on Focus Garden's card in `chrome://extensions`. Your garden, coins and settings are kept.
 
 It also works in Microsoft Edge (`edge://extensions`, same steps) and other Chromium browsers (Chrome 116 or newer).
 
