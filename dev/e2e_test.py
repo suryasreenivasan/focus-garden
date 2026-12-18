@@ -26,8 +26,8 @@ if mode == "granted":
     m["host_permissions"] = ["*://*/*"]
     json.dump(m, open(os.path.join(ext, "manifest.json"), "w"), indent=2)
 
-prof = os.path.join(HERE, f"edge-prof-{mode}")
-shutil.rmtree(prof, ignore_errors=True)
+# A fresh profile every run, so an Edge left over from a stopped run can never get in the way.
+prof = tempfile.mkdtemp(prefix=f"edge-prof-{mode}-", dir=HERE)
 proc, ws = launch(ext, prof)
 fails = []
 
@@ -420,4 +420,6 @@ try:
     check(not errs, "no console errors or uncaught exceptions" + ("" if not errs else f": {errs}"))
 finally:
     import subprocess; subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+    time.sleep(1)
+    shutil.rmtree(prof, ignore_errors=True)
     print("\nFAILURES:", fails if fails else "none")

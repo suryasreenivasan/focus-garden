@@ -68,6 +68,7 @@ body {
 
 h1, h2, h3 { line-height: 1.2; margin: 0; }
 p { margin: 0; }
+[hidden] { display: none !important; }
 a { color: var(--green); }
 
 :focus-visible {

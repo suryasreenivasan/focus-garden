@@ -281,6 +281,12 @@ $('decor').addEventListener('keydown', async (e) => {
 
 // ---------- shop ----------
 
+/** A price you can't afford yet: the price on the button, how far off you are underneath. */
+function lockedButton(price, coins) {
+  return `<button type="button" class="btn btn-secondary price" disabled aria-label="Costs ${price} coins, you need ${price - coins} more">${coinSVG} ${price}</button>
+    <span class="need" aria-hidden="true">need ${price - coins} more</span>`;
+}
+
 function renderShop() {
   const { unlocked, choice, coins } = state;
   $('shop-seeds').innerHTML = SEEDS.map((s) => {
@@ -288,9 +294,9 @@ function renderShop() {
     const selected = choice.seed === s.id;
     let action;
     if (selected) action = `<button type="button" class="btn btn-secondary" disabled>Planting next</button>`;
-    else if (owned) action = `<button type="button" class="btn btn-secondary" data-pick-seed="${s.id}">Plant this next</button>`;
+    else if (owned) action = `<button type="button" class="btn btn-secondary" data-pick-seed="${s.id}">Plant next</button>`;
     else if (coins >= s.price) action = `<button type="button" class="btn btn-pink" data-buy-seed="${s.id}">Unlock · ${s.price} ${coinSVG}</button>`;
-    else action = `<button type="button" class="btn btn-secondary" disabled>${coinSVG} ${s.price} (need ${s.price - coins} more)</button>`;
+    else action = lockedButton(s.price, coins);
     return `<li><div class="item ${owned ? '' : 'locked'} ${selected ? 'selected' : ''}" style="--tint:${s.tint}">
       ${plantSVG({ species: s.id, seed: 9, pot: choice.pot, growth: 1, state: 'grown' })}
       <h4>${esc(s.name)}</h4><p>${esc(s.blurb)}</p>${action}</div></li>`;
@@ -303,7 +309,7 @@ function renderShop() {
     if (selected) action = `<button type="button" class="btn btn-secondary" disabled>In use</button>`;
     else if (owned) action = `<button type="button" class="btn btn-secondary" data-pick-pot="${p.id}">Use this pot</button>`;
     else if (coins >= p.price) action = `<button type="button" class="btn btn-pink" data-buy-pot="${p.id}">Unlock · ${p.price} ${coinSVG}</button>`;
-    else action = `<button type="button" class="btn btn-secondary" disabled>${coinSVG} ${p.price} (need ${p.price - coins} more)</button>`;
+    else action = lockedButton(p.price, coins);
     return `<li><div class="item ${owned ? '' : 'locked'} ${selected ? 'selected' : ''}" style="--tint:#fffaf2">
       ${potOnlySVG(p.id)}<h4>${esc(p.name)}</h4>${action}</div></li>`;
   }).join('');
@@ -315,9 +321,9 @@ function renderSquishyShop() {
     const owned = decor.owned.includes(q.id);
     const placed = !!decor.placed[q.id];
     let action;
-    if (owned) action = `<button type="button" class="btn btn-secondary" data-toggle-squishy="${q.id}">${placed ? 'Take out of garden' : 'Put in garden'}</button>`;
+    if (owned) action = `<button type="button" class="btn btn-secondary" data-toggle-squishy="${q.id}">${placed ? 'Put away' : 'Put in garden'}</button>`;
     else if (coins >= q.price) action = `<button type="button" class="btn btn-pink" data-buy-squishy="${q.id}">Adopt · ${q.price} ${coinSVG}</button>`;
-    else action = `<button type="button" class="btn btn-secondary" disabled>${coinSVG} ${q.price} (need ${q.price - coins} more)</button>`;
+    else action = lockedButton(q.price, coins);
     return `<li><div class="item ${owned ? '' : 'locked-soft'}" style="--tint:#fff6fa">
       ${squishySVG(q.id, q.name)}<h4>${esc(q.name)}</h4><p>${esc(q.blurb)}</p>${action}</div></li>`;
   }).join('');
@@ -446,9 +452,12 @@ function renderChart(stats) {
       svg += `<rect class="bar ${d.key === today ? 'today' : ''}" x="${x}" y="${y}" width="${bw}" height="${Math.max(h, 3)}" rx="8"/>`;
       svg += `<text class="val" x="${x + bw / 2}" y="${y - 6}" text-anchor="middle">${v}</text>`;
     }
-    const label = d.key === today ? 'Today' : date.toLocaleDateString(undefined, { weekday: 'narrow' }) + ' ' + date.getDate();
+    const label = d.key === today ? 'Today' : `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${date.getDate()}`;
     svg += `<text x="${x + bw / 2}" y="${H - 10}" text-anchor="middle">${label}</text>`;
   });
+  if (values.every((v) => v === 0)) {
+    svg += `<text class="empty-note" x="${padL + (W - padL) / 2}" y="${padT + plotH * 0.75}" text-anchor="middle">Grow your first plant and it shows up here</text>`;
+  }
   $('chart').innerHTML = svg + '</svg>';
   $('chart-table').querySelector('tbody').innerHTML = days
     .map((d) => `<tr><th scope="row">${esc(dayLabel(d.key))}</th><td>${d.sessions}</td><td>${d.minutes}</td><td>${d.wilted}</td></tr>`)

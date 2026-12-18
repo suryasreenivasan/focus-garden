@@ -2,7 +2,6 @@
 import base64, json, os, socket, struct, subprocess, sys, time, urllib.request
 
 EDGE = os.environ.get("BROWSER", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
-PORT = 9400 + os.getpid() % 500
 
 
 class WS:
@@ -93,10 +92,14 @@ class CDP:
 
 
 def launch(ext, profile, headless=True):
-    """Start Edge with the extension loaded. Retries on a new port if the first try doesn't come up."""
-    global PORT
+    """Start Edge with the extension loaded and return (process, websocket url).
+    Edge picks a free debugging port itself (port 0) and writes it to DevToolsActivePort in the
+    profile, which avoids ports Windows reserves (connecting to those just hangs)."""
+    active = os.path.join(profile, "DevToolsActivePort")
     for attempt in range(3):
-        args = [EDGE, f"--remote-debugging-port={PORT}", f"--user-data-dir={profile}",
+        if os.path.exists(active):
+            os.remove(active)
+        args = [EDGE, "--remote-debugging-port=0", f"--user-data-dir={profile}",
                 f"--load-extension={ext}", f"--disable-extensions-except={ext}",
                 "--disable-features=DisableLoadExtensionCommandLineSwitch",
                 "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1280,900"]
@@ -105,11 +108,10 @@ def launch(ext, profile, headless=True):
         p = subprocess.Popen(args + ["about:blank"])
         for _ in range(60):
             try:
-                v = json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json/version", timeout=3))
-                return p, v["webSocketDebuggerUrl"]
-            except Exception:
+                port, path = open(active).read().split()[:2]
+                return p, f"ws://127.0.0.1:{port}{path}"
+            except (OSError, ValueError):
                 time.sleep(0.5)
         subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
-        PORT += 37
         time.sleep(2)
     raise RuntimeError("edge did not start")

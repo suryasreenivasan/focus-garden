@@ -117,7 +117,7 @@ No build step and no dependencies. Edit the files, then press the reload icon on
 
 - `dev/preview.html` shows every plant at every growth stage, plus every pot and every squishy. Serve the folder (`python -m http.server`) and open `/dev/preview.html`.
 - `dev/make_icons.py` redraws the toolbar icons (needs Python and Pillow).
-- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: picking and buying seeds, coins, blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the shop, stickers and settings. It uses only Python's standard library and takes about 2 minutes. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
+- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: picking and buying seeds, coins, blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the shop, squishies, focus sounds and your own music, allowed music sites, napping tabs coming back, and settings. It uses only Python's standard library and takes 3 to 5 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
 - To debug the service worker, click **service worker** on the extension's card.
 
 ## License

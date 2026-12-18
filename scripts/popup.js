@@ -97,7 +97,13 @@ function renderTray() {
   ];
   $('seed-tray').innerHTML = items.join('');
   const picked = $('seed-tray').querySelector('input:checked')?.parentElement;
-  if (picked) $('seed-tray').scrollLeft = picked.offsetLeft - $('seed-tray').clientWidth / 2 + picked.clientWidth / 2;
+  if (picked) {
+    // Centre the picked seed in the tray (positions measured on screen, so layout changes can't throw it off).
+    const tray = $('seed-tray');
+    const t = tray.getBoundingClientRect();
+    const r = picked.getBoundingClientRect();
+    tray.scrollLeft += r.left - t.left - (t.width - r.width) / 2;
+  }
 }
 
 $('seed-tray').addEventListener('change', async (e) => {
