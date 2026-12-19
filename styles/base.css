@@ -57,8 +57,11 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Pin the text size to the browser's own setting (16px unless you changed it). Some browsers start the body smaller. */
+html { font-size: 100%; }
 body {
   margin: 0;
+  font-size: 1rem;
   font-family: var(--font);
   color: var(--ink);
   background: var(--bg);

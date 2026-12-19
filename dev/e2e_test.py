@@ -127,6 +127,34 @@ try:
     check(c.eval(pop, "document.querySelectorAll('#seed-tray input').length") == 8, "seed tray shows Surprise + 7 seeds")
     check(c.eval(pop, "document.querySelectorAll('#seed-tray .locked').length") == 5, "5 seeds start locked")
     check(c.eval(pop, "chrome.storage.local.get('coins').then(d => d.coins ?? 0)") == 0, "new garden starts with 0 coins")
+    check(c.eval(pop, "document.getElementById('open-settings').getAttribute('aria-label')") == "Settings", "popup header has a settings gear")
+    check(c.eval(pop, "document.body.dataset.sky") in ("dawn", "day", "dusk", "night"), "popup follows the sky (dawn, day, dusk or night)")
+    check(c.eval(pop, "document.getElementById('buddy').hidden"), "no pet buddy before you adopt a pet")
+
+    # --- game rules (lib/game.js), checked with fixed random numbers
+    rules_js = """(async () => {
+      const g = await import('/lib/game.js');
+      const day = new Date(2026, 0, 5, 14, 0), night = new Date(2026, 0, 5, 23, 0);
+      const seq = (...xs) => () => xs.shift();
+      const plain = g.bloomReward({minutes: 25, firstToday: true, pets: [{id: 'bunny', level: 1}, {id: 'bear', level: 5}], date: day, rand: () => 0.99});
+      const golden = g.bloomReward({minutes: 25, firstToday: true, pets: [{id: 'bunny', level: 1}, {id: 'bear', level: 5}], date: day, rand: () => 0.02});
+      const moon = g.bloomReward({minutes: 25, firstToday: true, date: night, rand: () => 0.10});
+      const noMoonByDay = g.bloomReward({minutes: 25, firstToday: true, date: day, rand: () => 0.10});
+      const lucky = g.bloomReward({minutes: 25, firstToday: true, pets: [{id: 'frog', level: 1}], date: day, rand: seq(0.99, 0.05)});
+      return {plain: [plain.coins, plain.variant, plain.lines.length], golden: [golden.coins, golden.variant],
+        moon: [moon.coins, moon.variant], noMoonByDay: noMoonByDay.variant, lucky: [lucky.coins, lucky.lucky],
+        plots: [g.plotsFor(1), g.plotsFor(4), g.plotsFor(9)], slots: [g.petSlotsFor(1), g.petSlotsFor(4), g.petSlotsFor(7)],
+        petLv: [g.petLevel(0).level, g.petLevel(200).level, g.petLevel(5000).level],
+        sky: [g.skyPhase(new Date(2026, 0, 5, 6, 0)), g.skyPhase(day), g.skyPhase(new Date(2026, 0, 5, 18, 0)), g.skyPhase(night), g.skyPhase(day, 'night'), g.skyPhase(night, 'day')]};
+    })()"""
+    gr = c.eval(pop, rules_js)
+    check(gr["plain"] == [42, None, 4], f"coins: 25 min + 5 daily + Mochi Bunny (+2) + Peach Bear Lv 5 (+30%) = 42 ({gr['plain']})")
+    check(gr["golden"] == [84, "golden"], f"a golden plant doubles the coins ({gr['golden']})")
+    check(gr["moon"] == [45, "moonlit"] and gr["noMoonByDay"] is None, f"moonlit plants (x1.5) only bloom at night ({gr['moon']}, {gr['noMoonByDay']})")
+    check(gr["lucky"] == [60, True], f"Lil Frog's Lucky Leap can double a bloom ({gr['lucky']})")
+    check(gr["plots"] == [1, 4, 6] and gr["slots"] == [1, 2, 3], f"plots open with levels (max 6), pet slots at levels 1/3/5 ({gr['plots']}, {gr['slots']})")
+    check(gr["petLv"] == [1, 3, 5], f"pets level up from focus minutes, up to level 5 ({gr['petLv']})")
+    check(gr["sky"] == ["dawn", "day", "dusk", "night", "night", "day"], f"sky follows the clock unless set ({gr['sky']})")
     # clicking a locked seed offers to buy it but keeps the current pick
     c.eval(pop, "document.querySelector('label[for=seed-sunflower]').click()")
     time.sleep(0.4)
@@ -255,11 +283,14 @@ try:
     hist = c.eval(pop, "chrome.storage.local.get('history').then(d => d.history)")
     check(len(hist) == 2 and hist[-1]["status"] == "grown", "finished session grows a plant (alarm fired)")
     coins = c.eval(pop, "chrome.storage.local.get('coins').then(d => d.coins)")
-    check(coins == 6, f"earns 1 coin per minute + 5 first-of-the-day bonus ({coins})")
     lr = c.eval(pop, "chrome.storage.local.get('lastResult').then(d => d.lastResult)")
-    check(lr and lr["earned"] == 6 and lr["newSticker"], "result reports coins earned and a new sticker")
+    # 1 coin per minute + 5 for the first plant of the day, times 2/3/1.5 if it bloomed golden, rainbow or moonlit
+    expect = {None: 6, "golden": 12, "rainbow": 18, "moonlit": 9}[lr.get("variant") if lr else None]
+    check(coins == expect, f"earns 1 coin per minute + 5 first-of-the-day bonus ({coins}, variant {lr.get('variant') if lr else '?'})")
+    check(lr and lr["earned"] == expect and lr["newSticker"] and len(lr.get("lines", [])) >= 2, "result reports coins earned, how they added up, and a new sticker")
     rw = c.eval(pop, "document.getElementById('rewards').innerText")
-    check("+6 coins" in rw and "New sticker" in rw, f"popup shows the rewards ({rw!r})")
+    check(f"+{expect} coins" in rw and "New sticker" in rw, f"popup shows the rewards ({rw!r})")
+    check(f"How you earned {expect} coins" in c.eval(pop, "document.getElementById('breakdown-sum').textContent"), "popup can show how the coins added up")
     check(len(c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")) == 0, "rules removed after finishing")
     check(c.eval(sw_session, "chrome.action.getBadgeText({})") == "", "badge cleared")
     check(music().get("playing") is None, "sound stops when the plant blooms (not set to play during breaks)")
@@ -299,53 +330,78 @@ try:
               const wilt = (seed % 7 === 0);
               const min = [25,25,50,25,15][seed % 5];
               const end = Math.min(day.getTime(), now - 60000*(n-i));
+              const variant = wilt ? undefined : seed % 11 === 0 ? 'golden' : seed % 17 === 0 ? 'rainbow' : seed % 13 === 0 ? 'moonlit' : undefined;
               h.push({id:'d'+d+'-'+i, species: sp[seed % 6], pot: pots[(seed * 3) % 8], seed: seed*7919, startedAt: end - min*60000, endedAt: end,
-                      minutes: min, focusedMinutes: wilt ? 9 : min, status: wilt ? 'wilted' : 'grown'});
+                      minutes: min, focusedMinutes: wilt ? 9 : min, status: wilt ? 'wilted' : 'grown', ...(variant ? {variant} : {})});
               seed++;
             }
           }
-          return chrome.storage.local.set({history: h, lastResult: null, welcomeDismissed: true, coins: 185,
+          return chrome.storage.local.get('settings').then(({settings}) => chrome.storage.local.set({history: h, lastResult: null, welcomeDismissed: true, coins: 185,
+            settings: {...settings, sky: 'day'},
             unlocked: {seeds: ['daisy','tulip','sunflower','cactus','fern','strawberry'], pots: ['terracotta','cream','mint','pink','polka']},
             choice: {seed: 'sunflower', pot: 'polka'},
-            decor: {owned: ['frog','chick','cloud'], placed: {frog: {x: 90, y: 95}, chick: {x: 22, y: 60}, cloud: {x: 30, y: 30}}}});
+            pets: null,
+            decor: {owned: ['frog','chick','cloud'], placed: {frog: {x: 90, y: 95}, chick: {x: 22, y: 60}, cloud: {x: 30, y: 30}}}}))
+            .then(() => chrome.storage.local.remove('pets'));
         })()"""
-        c.eval(pop, demo)
-        g = open_page(base + "garden.html", 1200, 1000)
-        check(c.eval(g, "document.getElementById('t-grown').textContent") not in ("", "0"), "garden page shows stats")
-        check(c.eval(g, "document.querySelectorAll('#bed li').length") > 10, "meadow shows plants")
-        check(c.eval(g, "document.querySelectorAll('#chart rect.bar').length") > 5, "14-day chart draws bars")
-        check(c.eval(g, "document.querySelectorAll('.sticker.got').length") == 6, "sticker book: 6 of 7 collected")
+        c.eval(pop, demo); time.sleep(0.5)
+        g = open_page(base + "garden.html", 1280, 800)
+        q = lambda js: c.eval(g, js)
+        def panel(pid, opener=None):
+            q(f"document.querySelector('{opener or f'[data-open={pid}]'}').click(); 1"); time.sleep(0.6)
+            return q(f"document.getElementById('{pid}').open")
+        def close(pid):
+            q(f"document.getElementById('{pid}').close(); 1"); time.sleep(0.3)
+        check(q("document.getElementById('garden').dataset.sky") == "day", "garden sky can be set to always day")
+        check(q("document.getElementById('t-grown').textContent") == "34", "journal counts 34 plants grown")
+        check(q("document.getElementById('level-title').textContent").strip() != "" and "5" in q("document.getElementById('lvl-badge').textContent"), "HUD shows level 5 and its title")
+        check(q("document.querySelectorAll('#bed .plot:not(.locked)').length") == 5 and q("document.querySelectorAll('#bed .plot.locked').length") == 1,
+              "level 5 opens 5 of 6 plots; the last shows when it unlocks")
+        check(q("document.querySelectorAll('#bed li.slot:not(.empty):not(.next):not(.growing)').length") == 30, "30 plants fill the 5 open plots")
+        check("resting in your journal" in q("document.getElementById('meadow-foot').textContent"), "older plants rest in the journal when the plots are full")
+        check(q("document.querySelectorAll('#bed li.slot.rare').length") > 0, "rare blooms show in the garden")
+        check(q("document.querySelectorAll('#chart rect.bar').length") > 5, "14-day chart draws bars")
+        check(q("document.querySelectorAll('.sticker.got').length") == 6, "sticker book: 6 of 7 collected")
+        walking = q("[...document.querySelectorAll('#pet-lane .pet')].map(p => p.dataset.pet).sort()")
+        check(walking == ["chick", "cloud", "frog"], f"squishies from v1.1 become pets that wander the garden ({walking})")
+        check(q("document.getElementById('fullscreen').getAttribute('aria-label')") == "Full screen" and q("document.getElementById('fullscreen').textContent.trim()") == "",
+              "full screen is an icon button (labelled for screen readers)")
+        check(panel("settings", "#open-settings"), "the gear on the garden page opens settings")
+        close("settings")
         shot(g, "garden.png")
-        c.eval(g, "document.getElementById('shop').scrollIntoView()"); time.sleep(0.4)
+        # shop: buy the blossom tree (150 of 185 coins)
+        check(panel("shop"), "Shop button opens the shop")
         shot(g, "shop.png")
-        # buy the blossom tree (150 of 185 coins) from the shop
-        c.eval(g, "document.querySelector('[data-buy-seed=blossom]').click()"); time.sleep(1)
-        st = c.eval(g, "chrome.storage.local.get(['coins','unlocked','choice'])")
+        q("document.querySelector('[data-buy-seed=blossom]').click()"); time.sleep(1)
+        st = q("chrome.storage.local.get(['coins','unlocked','choice'])")
         check(st["coins"] == 35 and "blossom" in st["unlocked"]["seeds"] and st["choice"]["seed"] == "blossom", "buying the blossom tree spends 150 coins and picks it")
-        check(c.eval(g, "document.querySelector('[data-buy-pot=gold]') === null"), "golden pot (200) can't be bought with 35 coins")
-        c.eval(g, "document.querySelector('[data-pick-pot=mint]').click()"); time.sleep(0.6)
-        check(c.eval(g, "chrome.storage.local.get('choice').then(d => d.choice.pot)") == "mint", "picking a pot you own saves it")
-        # adopt a squishy with the remaining 35 coins; it appears in the garden
-        check(c.eval(g, "document.querySelectorAll('#decor .squish').length") == 3, "3 placed squishies show in the garden")
-        c.eval(g, "document.querySelector('[data-buy-squishy=bunny]').click()"); time.sleep(1)
-        st = c.eval(g, "chrome.storage.local.get(['coins','decor'])")
-        check(st["coins"] == 0 and "bunny" in st["decor"]["owned"] and "bunny" in st["decor"]["placed"], "adopting Mochi Bunny spends 35 coins and puts it in the garden")
-        check(c.eval(g, "document.querySelectorAll('#decor .squish').length") == 4, "the bunny appears in the garden")
-        check(c.eval(g, "document.querySelector('[data-buy-squishy=star]') === null"), "Wish Star can't be adopted with 0 coins")
-        # move it with the keyboard
-        x0 = st["decor"]["placed"]["bunny"]["x"]
-        c.eval(g, "const b = document.querySelector('[data-squish=bunny]'); b.focus(); b.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true})); 1")
-        time.sleep(0.6)
-        x1 = c.eval(g, "chrome.storage.local.get('decor').then(d => d.decor.placed.bunny.x)")
-        check(abs((x0 - 2) - x1) < 0.2 or x0 <= 5, f"arrow keys move a squishy ({x0} -> {x1})")
-        check(c.eval(g, "document.activeElement?.dataset?.squish") == "bunny", "keyboard focus stays on the squishy")
-        # put it back somewhere nice for the screenshots
-        c.eval(g, "chrome.storage.local.get('decor').then(({decor}) => chrome.storage.local.set({decor: {...decor, placed: {...decor.placed, bunny: {x: 9, y: 93}}}}))"); time.sleep(0.6)
-        c.eval(g, "document.getElementById('garden').scrollIntoView()"); time.sleep(0.4)
-        shot(g, "garden.png")
-        # music section: allow a music site, add a music file, play it
-        c.eval(g, "document.querySelector('[data-add-msite=\"music.youtube.com\"]').click()"); time.sleep(0.8)
-        check("music.youtube.com" in c.eval(g, "chrome.storage.local.get('settings').then(d => d.settings.musicSites)"), "quick-add allows music.youtube.com")
+        check(q("document.querySelector('[data-buy-pot=gold]') === null"), "golden pot (200) can't be bought with 35 coins")
+        q("document.getElementById('tab-pots').click()"); time.sleep(0.3)
+        q("document.querySelector('[data-pick-pot=mint]').click()"); time.sleep(0.6)
+        check(q("chrome.storage.local.get('choice').then(d => d.choice.pot)") == "mint", "picking a pot you own saves it")
+        close("shop")
+        # pets: adopt, equip, unequip
+        check(panel("pets"), "Pets button opens the pets panel")
+        check(q("document.querySelectorAll('#pet-slots .pet-slot.filled').length") == 3, "3 pet slots in use at level 5")
+        q("document.querySelector('[data-adopt=bunny]').click()"); time.sleep(1)
+        st = q("chrome.storage.local.get(['coins','pets'])")
+        check(st["coins"] == 0 and "bunny" in st["pets"]["owned"] and "bunny" not in st["pets"]["equipped"], "adopting Mochi Bunny spends 35 coins (slots full, so it waits)")
+        check(q("document.querySelector('[data-adopt=star]') === null"), "Wish Star can't be adopted with 0 coins")
+        res = q("chrome.runtime.sendMessage({type:'equip', id:'bunny', on:true})")
+        check(res and not res["ok"] and "full" in res["error"], "equipping a 4th pet is refused while all slots are full")
+        q("document.querySelector('[data-unequip=cloud]').click()"); time.sleep(0.8)
+        q("document.querySelector('[data-equip=bunny]').click()"); time.sleep(0.8)
+        st = q("chrome.storage.local.get('pets').then(d => d.pets)")
+        check(sorted(st["equipped"]) == ["bunny", "chick", "frog"], f"unequip Cloud Puff, equip Mochi Bunny ({st['equipped']})")
+        check(q("!!document.querySelector('#pet-lane .pet[data-pet=bunny]') && !document.querySelector('#pet-lane .pet[data-pet=cloud]')"), "the bunny walks into the garden")
+        shot(g, "pets.png")
+        close("pets")
+        q("document.querySelector('#pet-lane .pet[data-pet=bunny]').click(); 1"); time.sleep(0.4)
+        check("Hoppy Harvest" in q("document.querySelector('#pet-lane .pet[data-pet=bunny] .bubble').textContent"), "clicking a pet shows its boost")
+        # music panel: allow a music site, add a music file, play it
+        check(panel("music"), "Music button opens the music panel")
+        q("document.querySelector('[data-add-msite=\"music.youtube.com\"]').click()"); time.sleep(0.8)
+        check("music.youtube.com" in q("chrome.storage.local.get('settings').then(d => d.settings.musicSites)"), "quick-add allows music.youtube.com")
         wav = r"""(async () => {
           const rate = 8000, n = rate; const buf = new ArrayBuffer(44 + n * 2); const v = new DataView(buf);
           const w = (o, s) => [...s].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
@@ -358,17 +414,18 @@ try:
           await new Promise(r => setTimeout(r, 800));
           return document.getElementById('track-list').innerText;
         })()"""
-        check("Study playlist" in c.eval(g, wav), "adding a music file lists it")
-        c.eval(g, "document.querySelector('[data-sound=mine]').click()"); time.sleep(1.5)
-        check(c.eval(g, "chrome.storage.local.get('music').then(d => d.music.playing)") == "mine", "My music plays your own files")
-        c.eval(g, "document.querySelector('[data-sound=mine]').click()"); time.sleep(1.5)
-        check(c.eval(g, "chrome.storage.local.get('music').then(d => d.music.playing)") is None, "tapping it again pauses")
-        c.eval(g, "document.getElementById('music').scrollIntoView()"); time.sleep(0.4)
+        check("Study playlist" in q(wav), "adding a music file lists it")
+        q("document.querySelector('[data-sound=mine]').click()"); time.sleep(1.5)
+        check(q("chrome.storage.local.get('music').then(d => d.music.playing)") == "mine", "My music plays your own files")
+        q("document.querySelector('[data-sound=mine]').click()"); time.sleep(1.5)
+        check(q("chrome.storage.local.get('music').then(d => d.music.playing)") is None, "tapping it again pauses")
         shot(g, "music.png")
+        close("music")
         # during focus, music.youtube.com stays reachable while youtube.com is blocked
-        c.eval(g, "chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(1.2)
+        q("chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(1.2)
         rules = c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")
         check(any(r["action"]["type"] == "allow" and r["condition"].get("requestDomains") == ["music.youtube.com"] for r in rules), "allow rule for music.youtube.com during focus")
+        check(q("!document.getElementById('timer-chip').hidden && document.getElementById('plant-now').hidden"), "garden shows the timer while a plant grows")
         t2 = open_page("about:blank")
         c.send("Page.navigate", {"url": "https://music.youtube.com/"}, t2); time.sleep(2.5)
         check(not c.eval(t2, "location.href").startswith(base), "music.youtube.com is not redirected during focus")
@@ -379,42 +436,63 @@ try:
         check(c.eval(t3, "location.href").startswith(base + "blocked.html"), "second site naps too")
         check("Remove safely" in c.eval(t3, "document.body.innerText"), "napping page warns to remove the extension safely")
         # safe removal: every napping tab comes back first, and cancelling turns blocking back on
-        res = c.eval(g, "chrome.runtime.sendMessage({type:'prepareUninstall'})"); time.sleep(2)
+        res = q("chrome.runtime.sendMessage({type:'prepareUninstall'})"); time.sleep(2)
         urls = [c.send("Target.getTargetInfo", {}, t)["targetInfo"]["url"] for t in (t2, t3)]
         check(res["ok"] and res["result"]["restored"] >= 2 and not any(u.startswith(base) for u in urls), f"'remove safely' brings back both napping tabs ({res.get('result')}, {[u[:30] for u in urls]})")
         check(len(c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")) == 0, "blocking is lifted before removal")
-        c.eval(g, "chrome.runtime.sendMessage({type:'cancelUninstall'})"); time.sleep(1)
+        q("chrome.runtime.sendMessage({type:'cancelUninstall'})"); time.sleep(1)
         check(len(c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")) > 0, "cancelling removal switches blocking back on")
         # giving up restores napping tabs too
         c.send("Page.navigate", {"url": "https://www.youtube.com/"}, t2); time.sleep(2)
         c.send("Page.navigate", {"url": "https://www.reddit.com/"}, t3); time.sleep(2)
-        c.eval(g, "chrome.runtime.sendMessage({type:'giveUp'})"); time.sleep(2.5)
+        q("chrome.runtime.sendMessage({type:'giveUp'})"); time.sleep(2.5)
         urls = [c.send("Target.getTargetInfo", {}, t)["targetInfo"]["url"] for t in (t2, t3)]
         check(not any(u.startswith(base) for u in urls), f"giving up brings every napping tab back ({[u[:30] for u in urls]})")
-        c.eval(g, "chrome.storage.local.set({lastResult: null})"); time.sleep(0.5)
-        c.eval(g, "document.getElementById('stickers').scrollIntoView()"); time.sleep(0.4)
+        q("chrome.storage.local.set({lastResult: null})"); time.sleep(0.5)
+        check(panel("stickers"), "Stickers button opens the sticker book")
+        check(q("document.querySelectorAll('#rare-list .rare-card').length") == 3, "sticker book lists the 3 rare blooms")
         shot(g, "stickers.png")
-        c.eval(g, "document.getElementById('settings').scrollIntoView()")
-        time.sleep(0.4)
+        close("stickers")
+        check(panel("journal"), "Journal button opens the focus journal")
+        shot(g, "journal.png")
+        close("journal")
+        check(panel("settings", "#open-settings"), "settings open again from the gear")
         shot(g, "settings.png")
         # add/remove a site through the form
-        c.eval(g, "document.getElementById('add-input').value='https://www.Discord.com/channels/1'; document.getElementById('add-form').requestSubmit()")
+        q("document.getElementById('add-input').value='https://www.Discord.com/channels/1'; document.getElementById('add-form').requestSubmit()")
         time.sleep(1)
-        bl = c.eval(g, "chrome.storage.local.get('settings').then(d => d.settings.blocklist)")
+        bl = q("chrome.storage.local.get('settings').then(d => d.settings.blocklist)")
         check("discord.com" in bl, "adding 'https://www.Discord.com/channels/1' stores discord.com")
-        c.eval(g, "document.querySelector('[data-remove=\"discord.com\"]').click()")
+        q("document.querySelector('[data-remove=\"discord.com\"]').click()")
         time.sleep(1)
-        bl = c.eval(g, "chrome.storage.local.get('settings').then(d => d.settings.blocklist)")
+        bl = q("chrome.storage.local.get('settings').then(d => d.settings.blocklist)")
         check("discord.com" not in bl, "removing a site works")
-        c.eval(g, "document.getElementById('add-input').value='not a site'; document.getElementById('add-form').requestSubmit()")
+        q("document.getElementById('add-input').value='not a site'; document.getElementById('add-form').requestSubmit()")
         time.sleep(0.3)
-        check("doesn't look like" in c.eval(g, "document.getElementById('add-error').textContent"), "invalid site rejected")
-        # dark mode screenshot of the garden + popup
-        gd = open_page(base + "garden.html", 1200, 900, dark=True)
+        check("doesn't look like" in q("document.getElementById('add-error').textContent"), "invalid site rejected")
+        # garden sky setting: always night
+        q("document.querySelector('#sky-seg [data-sky=night]').click()"); time.sleep(1)
+        check(q("chrome.storage.local.get('settings').then(d => d.settings.sky)") == "night", "sky setting is saved")
+        close("settings")
+        check(q("document.getElementById('garden').dataset.sky") == "night", "the garden turns to night")
+        check("moonlight" in q("document.getElementById('sky-chip').textContent"), "at night the garden says plants still grow by moonlight")
+        shot(g, "garden-night.png")
+        # dark mode: the garden by day with the journal open (panels turn dark)
+        q("chrome.storage.local.get('settings').then(d => chrome.storage.local.set({settings: {...d.settings, sky: 'day'}}))"); time.sleep(0.6)
+        gd = open_page(base + "garden.html#journal", 1280, 800, dark=True)
+        check(c.eval(gd, "document.getElementById('journal').open"), "a #journal link opens the journal panel")
         shot(gd, "garden-dark.png")
-        # reload popup to show today's stats on the idle view
+        q("chrome.storage.local.get('settings').then(d => chrome.storage.local.set({settings: {...d.settings, sky: 'night'}}))"); time.sleep(0.6)
+        # reload popup to show today's stats and a pet buddy on the idle view
+        c.send("Page.reload", {}, pop); wait_ready(pop)
+        check(not c.eval(pop, "document.getElementById('buddy').hidden") and "is helping" in c.eval(pop, "document.getElementById('buddy').getAttribute('aria-label')"),
+              "a pet that's helping keeps you company in the popup")
+        check(c.eval(pop, "document.body.dataset.sky") == "night" and "tonight" in c.eval(pop, "document.getElementById('idle-title').textContent"), "popup turns to night too")
+        shot(pop, "popup-night.png")
+        q("chrome.storage.local.get('settings').then(d => chrome.storage.local.set({settings: {...d.settings, sky: 'day'}}))"); time.sleep(0.6)
         c.send("Page.reload", {}, pop); wait_ready(pop)
         shot(pop, "popup-idle.png")
+        q("chrome.storage.local.get('settings').then(d => chrome.storage.local.set({settings: {...d.settings, sky: 'clock'}}))"); time.sleep(0.4)
 
     errs = errors()
     check(not errs, "no console errors or uncaught exceptions" + ("" if not errs else f": {errs}"))

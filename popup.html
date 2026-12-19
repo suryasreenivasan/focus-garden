@@ -13,23 +13,25 @@
     <span class="pills">
       <span class="pill" id="coins" title="Coins: earn them by finishing focus sessions"></span>
       <span class="pill level" id="level"></span>
+      <button type="button" class="gear" id="open-settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M13.4 6.1 L13.8 3.0 L18.2 3.0 L18.6 6.1 L21.1 7.2 L23.6 5.2 L26.8 8.4 L24.8 10.9 L25.9 13.4 L29.0 13.8 L29.0 18.2 L25.9 18.6 L24.8 21.1 L26.8 23.6 L23.6 26.8 L21.1 24.8 L18.6 25.9 L18.2 29.0 L13.8 29.0 L13.4 25.9 L10.9 24.8 L8.4 26.8 L5.2 23.6 L7.2 21.1 L6.1 18.6 L3.0 18.2 L3.0 13.8 L6.1 13.4 L7.2 10.9 L5.2 8.4 L8.4 5.2 L10.9 7.2Z" fill="#fff" stroke="#3b2a22" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="16" r="4.3" fill="#c9d6e8" stroke="#3b2a22" stroke-width="2.4"/></svg></button>
     </span>
   </header>
 
   <main>
     <div class="stage" id="stage">
+      <div class="sky-deco" id="sky-deco" aria-hidden="true"></div>
       <svg class="ring" viewBox="0 0 160 160" aria-hidden="true">
         <circle class="ring-track" cx="80" cy="80" r="74"/>
         <circle class="ring-fill" id="ring-fill" cx="80" cy="80" r="74" pathLength="100"/>
       </svg>
       <div class="stage-plant" id="plant"></div>
-      <div class="buddy" id="buddy" aria-hidden="true"></div>
+      <button type="button" class="buddy" id="buddy" hidden></button>
       <div class="burst" id="burst" aria-hidden="true"></div>
     </div>
 
     <!-- Idle: choose a seed and plant it -->
     <section id="view-idle" class="view" hidden>
-      <h1 class="headline">What will you grow?</h1>
+      <h1 class="headline" id="idle-title">What will you grow?</h1>
 
       <fieldset class="tray-wrap">
         <legend class="visually-hidden">Choose a seed</legend>
@@ -85,6 +87,10 @@
       <div class="rewards" id="rewards"></div>
       <h1 class="headline" id="result-title" tabindex="-1"></h1>
       <p class="sub" id="result-text"></p>
+      <details class="breakdown" id="breakdown" hidden>
+        <summary id="breakdown-sum"></summary>
+        <ul id="breakdown-list"></ul>
+      </details>
       <div class="stack">
         <button type="button" class="btn btn-primary btn-block" id="result-primary"></button>
         <button type="button" class="btn btn-secondary btn-block" id="result-secondary"></button>

@@ -209,3 +209,78 @@ main { flex: 1; padding: 0 18px 10px; display: flex; flex-direction: column; ali
   .sound-play[aria-pressed='true'] { background: #c9f0cf; border-color: #c9f0cf; }
 }
 .sound-chip label { min-height: 52px; justify-content: center; }
+
+/* ---------- v1.2: chunky game touches, settings gear, sky, pet buddy, coin breakdown ---------- */
+body { --ol: #3b2a22; }
+.top { padding-right: 12px; }
+.pills { align-items: center; }
+.pill { border: 2px solid var(--ol); box-shadow: 0 2px 0 var(--ol); background: #fffdf8; color: var(--ol); font-weight: 900; }
+.pill.level { background: linear-gradient(#ffe68a, #f4b52c); }
+.gear {
+  width: 34px; height: 34px; padding: 0; display: grid; place-items: center; cursor: pointer; flex: none;
+  border-radius: 11px; border: 2px solid var(--ol); background: linear-gradient(#fff, #e7edf5); box-shadow: 0 3px 0 var(--ol);
+  transition: transform 0.1s ease;
+}
+.gear svg { width: 22px; height: 22px; transition: transform 0.3s ease; }
+.gear:hover svg { transform: rotate(60deg); }
+.gear:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ol); }
+.gear:focus-visible, .buddy:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+
+.btn-primary { border: 2.5px solid var(--ol); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 4px 0 var(--ol); background: linear-gradient(#7fd977, #3fae4b); text-shadow: 0 1.5px 0 rgba(40, 80, 30, 0.45); }
+.btn-primary:hover { background: linear-gradient(#8ae282, #46b852); }
+.btn-primary:active { transform: translateY(3px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 1px 0 var(--ol); }
+.btn-secondary { border: 2px solid var(--ol); box-shadow: 0 3px 0 var(--ol); }
+.btn-secondary:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ol); }
+.btn-pink { border: 2px solid var(--ol); box-shadow: 0 3px 0 var(--ol); }
+.btn-danger { border: 2px solid var(--ol); box-shadow: 0 3px 0 var(--ol); }
+
+/* The plant stage follows the sky: warm by day, glowing at dawn and dusk, starry at night */
+.stage::before { border: 2.5px solid var(--ol); }
+body[data-sky='dawn'] .stage::before { background: radial-gradient(circle at 50% 30%, #fff 0%, #ffe2d2 75%); }
+body[data-sky='dusk'] .stage::before { background: radial-gradient(circle at 50% 30%, #ffe9d6 0%, #f4c6dc 75%); }
+body[data-sky='night'] .stage::before {
+  background:
+    radial-gradient(1.5px 1.5px at 30% 30%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 70% 22%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 78% 52%, #fff 50%, transparent 51%), radial-gradient(1.2px 1.2px at 22% 58%, #fff 50%, transparent 51%),
+    radial-gradient(circle at 50% 80%, #4b4a8a 0%, #23264f 75%);
+  box-shadow: inset 0 -14px 26px rgba(255, 236, 170, 0.12);
+}
+body[data-sky='night'] { background: radial-gradient(130% 55% at 50% 0%, #dfe3ff 0%, transparent 70%), radial-gradient(60% 40% at 0% 100%, var(--pink-soft) 0%, transparent 70%), var(--bg); }
+@media (prefers-color-scheme: dark) {
+  body[data-sky='night'] { background: radial-gradient(130% 55% at 50% 0%, #2c2f5c 0%, transparent 70%), var(--bg); }
+  body[data-sky='dawn'] .stage::before, body[data-sky='dusk'] .stage::before { background: radial-gradient(circle at 50% 30%, #5a3f5e 0%, #3a2a44 75%); }
+}
+.sky-deco { position: absolute; left: 36px; top: 30px; width: 34px; height: 34px; pointer-events: none; }
+.sky-deco svg { width: 100%; height: 100%; display: block; }
+body[data-sky='day'] .sky-deco svg, body[data-sky='dawn'] .sky-deco svg { animation: spin-slow 40s linear infinite; }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+
+/* A pet that's helping in your garden keeps you company: hover for its boost, click to see your pets */
+.buddy { all: unset; position: absolute; right: -10px; bottom: 0; width: 56px; cursor: pointer; pointer-events: auto; border-radius: 14px; }
+.buddy[hidden] { display: none; }
+.buddy:hover .squishy { animation: buddy-squish 0.5s ease; }
+@keyframes buddy-squish { 30% { transform: scale(1.25, 0.75); } 60% { transform: scale(0.9, 1.12) translateY(-4px); } 100% { transform: none; } }
+
+/* Rewards and how the coins added up */
+.reward { border: 2px solid var(--ol); box-shadow: 0 2px 0 var(--ol); color: var(--ol); }
+.reward.pet { background: #ffe0ec; padding-left: 10px; }
+.reward.rare { padding-left: 10px; }
+.reward.rare.golden { background: linear-gradient(#fff6c2, #ffd95e); }
+.reward.rare.rainbow { background: linear-gradient(90deg, #ffd1dc, #fff1b8, #d4f5d9, #d6ecff, #eadcff); }
+.reward.rare.moonlit { background: linear-gradient(#f2f6ff, #cfdcff); }
+.breakdown { width: 100%; text-align: left; font-size: 0.82rem; border-radius: 14px; background: var(--surface); border: 2px dashed var(--line); }
+.breakdown[hidden] { display: none; }
+.breakdown summary { cursor: pointer; padding: 6px 12px; font-weight: 800; color: var(--ink-2); }
+.breakdown summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; border-radius: 12px; }
+.breakdown ul { list-style: none; margin: 0; padding: 0 12px 8px; display: flex; flex-direction: column; gap: 3px; }
+.breakdown li { display: flex; justify-content: space-between; gap: 8px; color: var(--ink-2); }
+.breakdown li.pet span { color: #c2457a; font-weight: 700; }
+.breakdown li b { font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.breakdown li.total { border-top: 1.5px dashed var(--line); padding-top: 4px; margin-top: 2px; font-weight: 900; color: var(--ink); }
+.breakdown li.total b { display: inline-flex; align-items: center; gap: 3px; }
+.breakdown .coin { width: 15px; height: 15px; }
+@media (prefers-color-scheme: dark) {
+  .pill { background: #3a2e41; color: var(--ink); border-color: #fbeff2; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
+  .pill.level { color: #3b2a22; }
+  .breakdown li.pet span { color: #ff9cc2; }
+}

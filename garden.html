@@ -9,140 +9,203 @@
   <link rel="stylesheet" href="styles/garden.css">
   <script type="module" src="scripts/garden.js"></script>
 </head>
-<body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="container header-row">
-      <span class="brand"><img src="icons/icon-32.png" alt="">Focus Garden</span>
-      <nav aria-label="Page sections">
-        <a href="#garden">Garden</a>
-        <a href="#shop">Shop</a>
-        <a href="#stickers">Stickers</a>
-        <a href="#journal">Journal</a>
-        <a href="#music">Music</a>
-        <a href="#settings">Settings</a>
-      </nav>
-      <span class="pills">
-        <span class="pill" id="coins"></span>
-        <span class="pill level" id="level-pill"></span>
-      </span>
+<body class="game">
+  <a class="skip" href="#bed">Skip to your plants</a>
+
+  <!-- ===================== The garden: a full-screen scene with a game HUD ===================== -->
+  <main class="world" id="garden" data-sky="day">
+    <svg class="scene" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--sky-top)"/><stop offset="1" stop-color="var(--sky-bottom)"/>
+        </linearGradient>
+        <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--grass)"/><stop offset="1" stop-color="var(--grass-2)"/>
+        </linearGradient>
+      </defs>
+      <rect width="1200" height="640" fill="url(#sky)"/>
+      <g class="stars" fill="#fff">
+        <circle cx="120" cy="60" r="2"/><circle cx="260" cy="120" r="1.5"/><circle cx="410" cy="50" r="2.2"/><circle cx="560" cy="140" r="1.4"/>
+        <circle cx="690" cy="70" r="1.8"/><circle cx="820" cy="40" r="1.4"/><circle cx="1110" cy="150" r="2"/><circle cx="330" cy="200" r="1.3"/>
+        <circle cx="760" cy="180" r="1.6"/><circle cx="60" cy="190" r="1.4"/><circle cx="1180" cy="60" r="1.4"/><circle cx="480" cy="230" r="1.2"/>
+        <circle cx="940" cy="110" r="1.7"/><circle cx="200" cy="250" r="1.2"/><circle cx="1040" cy="230" r="1.3"/><circle cx="640" cy="210" r="1.1"/>
+      </g>
+      <g class="clouds" fill="#fff" stroke="#5a3f33" stroke-width="3">
+        <path class="cloud-a" d="M300 128 c-30 0 -30 -38 0 -38 c4 -30 50 -34 58 -6 c22 -10 46 6 40 26 c20 4 16 18 -2 18Z"/>
+        <path class="cloud-b" d="M820 84 c-24 0 -24 -30 0 -30 c4 -24 40 -26 46 -4 c18 -8 36 4 32 20 c16 4 12 14 -2 14Z"/>
+      </g>
+      <path d="M0 210 C140 140 260 160 380 195 C520 130 640 140 780 190 C900 140 1050 130 1200 180 V640 H0Z" fill="var(--hill-far)"/>
+      <g fill="var(--tree)" stroke="#5a3f33" stroke-width="3">
+        <rect x="286" y="168" width="8" height="34" fill="var(--trunk)"/><circle cx="290" cy="160" r="22"/>
+        <rect x="1028" y="160" width="8" height="34" fill="var(--trunk)"/><circle cx="1032" cy="150" r="26"/>
+        <rect x="1070" y="176" width="7" height="24" fill="var(--trunk)"/><circle cx="1073" cy="170" r="16"/>
+      </g>
+      <path d="M0 260 C180 210 330 230 500 255 C700 210 880 220 1200 250 V640 H0Z" fill="var(--hill-near)"/>
+      <g class="fence" stroke="#5a3f33" stroke-width="3" fill="var(--fence)">
+        <rect x="0" y="262" width="1200" height="9" rx="4"/><rect x="0" y="282" width="1200" height="9" rx="4"/>
+        <g id="posts"></g>
+      </g>
+      <path d="M0 300 C240 280 420 294 600 292 C820 290 980 282 1200 298 V640 H0Z" fill="url(#grass)" stroke="#5a3f33" stroke-width="3"/>
+      <g class="dots"></g>
+    </svg>
+
+    <!-- The sun by day, a sleepy moon at night: it moves across the sky with your clock. -->
+    <div class="sky-body" id="sky-body" aria-hidden="true">
+      <svg class="sun" viewBox="0 0 160 160" focusable="false">
+        <circle cx="80" cy="80" r="74" fill="var(--sun-glow)"/>
+        <g class="rays" stroke="#5a3f33" stroke-width="5" stroke-linecap="round">
+          <path d="M80 6v14M80 140v14M6 80h14M140 80h14M28 28l10 10M122 122l10 10M28 132l10-10M122 38l10-10"/>
+        </g>
+        <circle cx="80" cy="80" r="44" fill="#ffd25e" stroke="#5a3f33" stroke-width="4"/>
+        <circle cx="66" cy="76" r="4.5" fill="#5a3f33"/><circle cx="94" cy="76" r="4.5" fill="#5a3f33"/>
+        <path d="M72 90 q8 8 16 0" fill="none" stroke="#5a3f33" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="56" cy="90" rx="7" ry="4" fill="#f590a6" opacity="0.6"/><ellipse cx="104" cy="90" rx="7" ry="4" fill="#f590a6" opacity="0.6"/>
+      </svg>
+      <svg class="moon" viewBox="0 0 160 160" focusable="false">
+        <circle cx="80" cy="80" r="74" fill="rgba(255, 244, 194, 0.16)"/>
+        <path d="M96 30 A50 50 0 1 0 130 100 A40 40 0 0 1 96 30Z" fill="#fff4c2" stroke="#5a3f33" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M62 86 q6 5 12 0 M88 92 q5 4 10 0" fill="none" stroke="#5a3f33" stroke-width="3.5" stroke-linecap="round"/>
+        <ellipse cx="66" cy="100" rx="6" ry="3.4" fill="#f5a3b4" opacity="0.6"/>
+        <circle cx="58" cy="60" r="5" fill="#efe3a8"/><circle cx="76" cy="120" r="4" fill="#efe3a8"/>
+        <text x="112" y="58" font-size="18" font-weight="900" fill="#fff4c2" stroke="#5a3f33" stroke-width="1.2" font-family="sans-serif">z</text>
+        <text x="126" y="40" font-size="13" font-weight="900" fill="#fff4c2" stroke="#5a3f33" stroke-width="1" font-family="sans-serif">z</text>
+      </svg>
     </div>
-  </header>
+    <div class="ambient" id="ambient" aria-hidden="true"></div>
 
-  <main id="main" class="container">
-    <section class="welcome card" id="welcome" aria-labelledby="welcome-title" hidden>
-      <div class="welcome-art" id="welcome-art"></div>
-      <div>
-        <h1 id="welcome-title">Welcome to your garden!</h1>
-        <p>Pick a seed in the toolbar popup and press <strong>Plant</strong>. Stay focused until the timer ends and it blooms here, plus you earn coins for new seeds and pots. Give up early and it wilts.</p>
-        <p id="perm-text">While a seed grows, distracting sites take a nap. To show a cute "this can wait" page with your timer (instead of Chrome's plain error page), Focus Garden needs access to <strong>only the sites on your block list</strong>. It never reads or changes any other site.</p>
-        <div class="row">
-          <button type="button" class="btn btn-primary" id="grant">Allow for my block list</button>
-          <button type="button" class="btn btn-ghost" id="dismiss-welcome">Not now</button>
+    <!-- Plots: six raised beds that open as your garden levels up. -->
+    <section class="plots" id="bed" aria-label="Your garden plots" tabindex="-1"></section>
+    <div class="pet-lane" id="pet-lane" aria-label="Your pets"></div>
+
+    <!-- HUD: top bar -->
+    <header class="hud-top">
+      <div class="player" id="player">
+        <div class="avatar" id="avatar" aria-hidden="true"></div>
+        <div class="player-info">
+          <div class="player-row">
+            <span class="lvl-badge" id="lvl-badge" aria-hidden="true">1</span>
+            <h1 id="level-title">Seed Sitter</h1>
+          </div>
+          <div class="xp-bar" id="level-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+            <span class="xp-fill" id="level-fill"></span><span class="xp-text" id="level-next"></span>
+          </div>
         </div>
-        <p class="small muted">Tip: pin Focus Garden with the puzzle-piece icon in Chrome's toolbar so it's one click away.</p>
       </div>
-    </section>
 
-    <!-- The garden itself -->
-    <section id="garden" class="block" aria-labelledby="garden-title">
-      <div class="meadow" id="meadow">
-        <svg class="scene" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-          <defs>
-            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="var(--sky-top)"/><stop offset="1" stop-color="var(--sky-bottom)"/>
-            </linearGradient>
-            <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="var(--grass)"/><stop offset="1" stop-color="var(--grass-2)"/>
-            </linearGradient>
-          </defs>
-          <rect width="1200" height="640" fill="url(#sky)"/>
-          <g class="night-only" fill="#fff">
-            <circle cx="120" cy="60" r="2"/><circle cx="260" cy="120" r="1.5"/><circle cx="410" cy="50" r="2.2"/><circle cx="560" cy="140" r="1.4"/>
-            <circle cx="690" cy="70" r="1.8"/><circle cx="820" cy="40" r="1.4"/><circle cx="1110" cy="150" r="2"/><circle cx="330" cy="200" r="1.3"/>
-            <circle cx="760" cy="180" r="1.6"/><circle cx="60" cy="190" r="1.4"/><circle cx="1180" cy="60" r="1.4"/><circle cx="480" cy="230" r="1.2"/>
-          </g>
-          <g class="clouds" fill="#fff" stroke="#5a3f33" stroke-width="3">
-            <path class="cloud-a" d="M760 250 c-30 0 -30 -38 0 -38 c4 -30 50 -34 58 -6 c22 -10 46 6 40 26 c20 4 16 18 -2 18Z"/>
-            <path class="cloud-b" d="M470 200 c-24 0 -24 -30 0 -30 c4 -24 40 -26 46 -4 c18 -8 36 4 32 20 c16 4 12 14 -2 14Z"/>
-          </g>
-          <path d="M0 300 C140 230 260 250 380 285 C520 220 640 230 780 280 C900 230 1050 220 1200 270 V640 H0Z" fill="var(--hill-far)"/>
-          <g fill="var(--tree)" stroke="#5a3f33" stroke-width="3">
-            <rect x="56" y="262" width="8" height="34" fill="#a9785a"/><circle cx="60" cy="254" r="22"/>
-            <rect x="1128" y="250" width="8" height="34" fill="#a9785a"/><circle cx="1132" cy="240" r="26"/>
-            <rect x="1170" y="266" width="7" height="24" fill="#a9785a"/><circle cx="1173" cy="260" r="16"/>
-          </g>
-          <path d="M0 350 C180 300 330 320 500 345 C700 300 880 310 1200 340 V640 H0Z" fill="var(--hill-near)"/>
-          <g class="fence" stroke="#5a3f33" stroke-width="3" fill="var(--fence)">
-            <rect x="0" y="352" width="1200" height="9" rx="4"/><rect x="0" y="372" width="1200" height="9" rx="4"/>
-            <g id="posts"></g>
-          </g>
-          <path d="M0 390 C240 370 420 384 600 382 C820 380 980 372 1200 388 V640 H0Z" fill="url(#grass)" stroke="#5a3f33" stroke-width="3"/>
-          <g class="dots"></g>
+      <p class="sky-chip" id="sky-chip"></p>
+
+      <div class="hud-right">
+        <span class="coin-pill" id="coins"></span>
+        <button type="button" class="icon-btn" id="open-settings" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M13.4 6.1 L13.8 3.0 L18.2 3.0 L18.6 6.1 L21.1 7.2 L23.6 5.2 L26.8 8.4 L24.8 10.9 L25.9 13.4 L29.0 13.8 L29.0 18.2 L25.9 18.6 L24.8 21.1 L26.8 23.6 L23.6 26.8 L21.1 24.8 L18.6 25.9 L18.2 29.0 L13.8 29.0 L13.4 25.9 L10.9 24.8 L8.4 26.8 L5.2 23.6 L7.2 21.1 L6.1 18.6 L3.0 18.2 L3.0 13.8 L6.1 13.4 L7.2 10.9 L5.2 8.4 L8.4 5.2 L10.9 7.2Z" fill="#fff" stroke="#3b2a22" stroke-width="2.2" stroke-linejoin="round"/><circle cx="16" cy="16" r="4.3" fill="#c9d6e8" stroke="#3b2a22" stroke-width="2.2"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="fullscreen" aria-label="Full screen" title="Full screen (F)" aria-pressed="false">
+          <svg class="fs-on" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M6 12.5V6h6.5M19.5 6H26v6.5M26 19.5V26h-6.5M12.5 26H6v-6.5" fill="none" stroke="#3b2a22" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="fs-off" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M12.5 6v6.5H6M26 12.5h-6.5V6M19.5 26v-6.5H26M6 19.5h6.5V26" fill="none" stroke="#3b2a22" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- HUD: menu buttons -->
+    <nav class="side-menu" aria-label="Garden menu">
+      <button type="button" class="menu-btn tone-green" data-open="shop">
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M6.5 11.5h19l-1.6 14.6a2.6 2.6 0 0 1-2.6 2.3H10.7a2.6 2.6 0 0 1-2.6-2.3Z" fill="#fff" stroke="#3b2a22" stroke-width="2.4" stroke-linejoin="round"/><path d="M11.5 11.5V9.5a4.5 4.5 0 0 1 9 0v2" fill="none" stroke="#3b2a22" stroke-width="2.4" stroke-linecap="round"/><path d="M16 24.5c-3.6-.6-4.6-3.8-2.6-6.6 1.8 1.4 3 3.4 2.6 6.6Zm0 0c3.6-.6 4.6-3.8 2.6-6.6-1.8 1.4-3 3.4-2.6 6.6Z" fill="#7fd08a" stroke="#3b2a22" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        <span>Shop</span><b class="badge-dot" id="badge-shop" hidden></b>
+      </button>
+      <button type="button" class="menu-btn tone-pink" data-open="pets">
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><g fill="#fff" stroke="#3b2a22" stroke-width="2.2"><path d="M16 15.5c4.6 0 8.2 3.6 8.2 7.2 0 2.6-2 4-4.2 4-1.6 0-2.4-.8-4-.8s-2.4.8-4 .8c-2.2 0-4.2-1.4-4.2-4 0-3.6 3.6-7.2 8.2-7.2Z"/><ellipse cx="7.4" cy="13" rx="2.9" ry="3.5" transform="rotate(-18 7.4 13)"/><ellipse cx="12.6" cy="7.6" rx="2.9" ry="3.6"/><ellipse cx="19.4" cy="7.6" rx="2.9" ry="3.6"/><ellipse cx="24.6" cy="13" rx="2.9" ry="3.5" transform="rotate(18 24.6 13)"/></g></svg>
+        <span>Pets</span><b class="badge-dot" id="badge-pets" hidden></b>
+      </button>
+      <button type="button" class="menu-btn tone-purple" data-open="stickers">
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 3.8l3.6 7.3 8 1.2-5.8 5.6 1.4 8L16 22.1l-7.2 3.8 1.4-8-5.8-5.6 8-1.2Z" fill="#fff" stroke="#3b2a22" stroke-width="2.3" stroke-linejoin="round"/><circle cx="13.2" cy="15.2" r="1.3" fill="#3b2a22"/><circle cx="18.8" cy="15.2" r="1.3" fill="#3b2a22"/><path d="M14.4 18.2q1.6 1.4 3.2 0" fill="none" stroke="#3b2a22" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span>Stickers</span>
+      </button>
+      <button type="button" class="menu-btn tone-blue" data-open="journal">
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M7 6h15.5a2.5 2.5 0 0 1 2.5 2.5V27H9.8A2.8 2.8 0 0 1 7 24.2Z" fill="#fff" stroke="#3b2a22" stroke-width="2.3" stroke-linejoin="round"/><path d="M7 24.2a2.8 2.8 0 0 1 2.8-2.8H25" fill="none" stroke="#3b2a22" stroke-width="2.3"/><path d="M11.5 17.5v-3M15.5 17.5v-6M19.5 17.5v-4.5" stroke="#3b2a22" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <span>Journal</span>
+      </button>
+      <button type="button" class="menu-btn tone-teal" data-open="music">
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M12.5 22.5V9l12-3v13.5" fill="none" stroke="#3b2a22" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="9.2" cy="23" rx="4.2" ry="3.3" fill="#fff" stroke="#3b2a22" stroke-width="2.3"/><ellipse cx="21.2" cy="20" rx="4.2" ry="3.3" fill="#fff" stroke="#3b2a22" stroke-width="2.3"/></svg>
+        <span>Music</span>
+      </button>
+    </nav>
+
+    <!-- HUD: bottom. Plant from here, or watch the timer while a seed grows. -->
+    <div class="action-bar" id="action-bar">
+      <button type="button" class="gbtn green big" id="plant-now"></button>
+      <button type="button" class="gbtn white small" id="change-seed" data-open="shop">Change seed</button>
+      <div class="timer-chip" id="timer-chip" hidden>
+        <svg class="mini-ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false">
+          <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="6"/>
+          <circle id="mini-ring-fill" cx="22" cy="22" r="18" fill="none" stroke="#7fd08a" stroke-width="6" stroke-linecap="round" transform="rotate(-90 22 22)" stroke-dasharray="113.1" stroke-dashoffset="113.1"/>
         </svg>
-        <div class="ambient" id="ambient" aria-hidden="true"></div>
-        <svg class="sun-svg day-night" viewBox="930 30 160 160" aria-hidden="true" focusable="false"><g class="sun">
-            <circle cx="1010" cy="110" r="70" fill="var(--sun-glow)"/>
-            <circle cx="1010" cy="110" r="46" fill="var(--sun)" stroke="#5a3f33" stroke-width="3"/>
-            <g class="day-only"><circle cx="996" cy="106" r="4" fill="#5a3f33"/><circle cx="1024" cy="106" r="4" fill="#5a3f33"/>
-              <path d="M1003 118 q7 7 14 0" fill="none" stroke="#5a3f33" stroke-width="3" stroke-linecap="round"/>
-              <ellipse cx="985" cy="120" rx="7" ry="4" fill="#f590a6" opacity="0.6"/><ellipse cx="1035" cy="120" rx="7" ry="4" fill="#f590a6" opacity="0.6"/></g>
-            <g class="night-only"><circle cx="1026" cy="96" r="10" fill="var(--sky-top)" opacity="0.35"/><circle cx="998" cy="124" r="6" fill="var(--sky-top)" opacity="0.25"/></g>
-          </g></svg>
-
-
-        <div class="meadow-head">
-          <div class="title-card">
-            <h1 id="garden-title">Your garden</h1>
-            <p id="level-title"></p>
-          </div>
-          <div class="head-right">
-            <div class="level-card">
-              <div class="level-bar" role="progressbar" id="level-bar" aria-valuemin="0" aria-valuemax="100"><span id="level-fill"></span></div>
-              <p class="small" id="level-next"></p>
-            </div>
-            <button type="button" class="btn btn-secondary fs-btn" id="fullscreen" aria-pressed="false">Full screen</button>
-          </div>
-        </div>
-        <div class="terraces" id="bed" aria-label="Plants in your garden"></div>
-        <div class="decor-layer" id="decor" aria-label="Squishies in your garden"></div>
-        <p class="meadow-foot" id="meadow-foot"></p>
+        <span><strong id="timer-label"></strong><span id="timer-clock" class="clock"></span></span>
       </div>
-      <p class="muted small decor-hint" id="decor-hint"></p>
-    </section>
+    </div>
+    <p class="garden-note" id="meadow-foot"></p>
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  </main>
 
-    <!-- Shop -->
-    <section id="shop" class="block" aria-labelledby="shop-title">
-      <div class="block-head">
-        <h2 id="shop-title">Shop</h2>
-        <p class="muted">Earn 1 coin per focus minute, plus 5 for your first plant each day.</p>
+  <!-- ===================== Panels ===================== -->
+
+  <dialog class="panel tone-green" id="shop" aria-labelledby="shop-title">
+    <header class="panel-head">
+      <h2 id="shop-title">Shop</h2>
+      <span class="coin-pill small" data-coins></span>
+      <button type="button" class="close-btn" data-close aria-label="Close shop"></button>
+    </header>
+    <div class="panel-body">
+      <p class="panel-intro">Earn <strong>1 coin per focus minute</strong>, plus 5 for your first plant each day. Pets and rare blooms add more.</p>
+      <div class="tabs" role="tablist" aria-label="Shop shelves">
+        <button type="button" role="tab" id="tab-seeds" aria-controls="shelf-seeds" aria-selected="true">Seeds</button>
+        <button type="button" role="tab" id="tab-pots" aria-controls="shelf-pots" aria-selected="false" tabindex="-1">Pots</button>
       </div>
       <p class="shop-msg" id="shop-msg" role="status" aria-live="polite"></p>
-      <h3 class="shelf-title">Seeds</h3>
-      <ul class="shop-grid seeds" id="shop-seeds"></ul>
-      <h3 class="shelf-title">Pots</h3>
-      <ul class="shop-grid pots" id="shop-pots"></ul>
-      <h3 class="shelf-title">Squishies <span class="muted small">decorate your garden: drag them anywhere, tap to squish</span></h3>
-      <ul class="shop-grid squishies" id="shop-squishies"></ul>
-    </section>
+      <div id="shelf-seeds" role="tabpanel" aria-labelledby="tab-seeds"><ul class="shop-grid seeds" id="shop-seeds"></ul></div>
+      <div id="shelf-pots" role="tabpanel" aria-labelledby="tab-pots" hidden><ul class="shop-grid pots" id="shop-pots"></ul></div>
+    </div>
+  </dialog>
 
-    <!-- Stickers -->
-    <section id="stickers" class="block card pad" aria-labelledby="stickers-title">
-      <div class="block-head">
-        <h2 id="stickers-title">Sticker book</h2>
-        <p class="muted" id="sticker-count"></p>
-      </div>
+  <dialog class="panel tone-pink" id="pets" aria-labelledby="pets-title">
+    <header class="panel-head">
+      <h2 id="pets-title">Pets</h2>
+      <span class="coin-pill small" data-coins></span>
+      <button type="button" class="close-btn" data-close aria-label="Close pets"></button>
+    </header>
+    <div class="panel-body">
+      <p class="panel-intro">Pets wander your garden and boost what you earn. <strong>Equip</strong> one to bring it along: it levels up from every focus minute it helps with. Boosts change coins only, never your timer or your block list.</p>
+      <h3 class="shelf-title">Helping now</h3>
+      <ul class="pet-slots" id="pet-slots"></ul>
+      <p class="shop-msg" id="pets-msg" role="status" aria-live="polite"></p>
+      <h3 class="shelf-title">All pets</h3>
+      <ul class="shop-grid pets" id="pet-list"></ul>
+    </div>
+  </dialog>
+
+  <dialog class="panel tone-purple" id="stickers" aria-labelledby="stickers-title">
+    <header class="panel-head">
+      <h2 id="stickers-title">Sticker book</h2>
+      <span class="head-note" id="sticker-count"></span>
+      <button type="button" class="close-btn" data-close aria-label="Close sticker book"></button>
+    </header>
+    <div class="panel-body">
       <ul class="stickers" id="sticker-list"></ul>
-    </section>
+      <h3 class="shelf-title rare-title">Rare blooms</h3>
+      <ul class="rare-list" id="rare-list"></ul>
+    </div>
+  </dialog>
 
-    <!-- Journal: stats + history -->
-    <section id="journal" class="block" aria-labelledby="journal-title">
-      <h2 id="journal-title" class="block-head">Focus journal</h2>
+  <dialog class="panel tone-blue" id="journal" aria-labelledby="journal-title">
+    <header class="panel-head">
+      <h2 id="journal-title">Focus journal</h2>
+      <button type="button" class="close-btn" data-close aria-label="Close journal"></button>
+    </header>
+    <div class="panel-body">
       <div class="tiles">
-        <div class="tile card"><span class="tile-value" id="t-streak">0</span><span class="tile-label">day streak</span></div>
-        <div class="tile card"><span class="tile-value" id="t-best">0</span><span class="tile-label">best streak</span></div>
-        <div class="tile card"><span class="tile-value" id="t-time">0 min</span><span class="tile-label">total focus time</span></div>
-        <div class="tile card"><span class="tile-value" id="t-grown">0</span><span class="tile-label">plants grown</span></div>
+        <div class="tile"><span class="tile-value" id="t-streak">0</span><span class="tile-label">day streak</span></div>
+        <div class="tile"><span class="tile-value" id="t-best">0</span><span class="tile-label">best streak</span></div>
+        <div class="tile"><span class="tile-value" id="t-time">0 min</span><span class="tile-label">total focus time</span></div>
+        <div class="tile"><span class="tile-value" id="t-grown">0</span><span class="tile-label">plants grown</span></div>
       </div>
       <div class="card pad">
         <div class="block-head">
@@ -161,14 +224,16 @@
       </div>
       <div id="days"></div>
       <button type="button" class="btn btn-secondary" id="more" hidden>Show older days</button>
-    </section>
+    </div>
+  </dialog>
 
-    <!-- Settings -->
-    <section id="music" class="block" aria-labelledby="music-title">
-      <div class="block-head">
-        <h2 id="music-title">Music</h2>
-        <p class="muted small">Calm sounds while your plant grows. Everything plays right here in your browser.</p>
-      </div>
+  <dialog class="panel tone-teal" id="music" aria-labelledby="music-title">
+    <header class="panel-head">
+      <h2 id="music-title">Music</h2>
+      <button type="button" class="close-btn" data-close aria-label="Close music"></button>
+    </header>
+    <div class="panel-body">
+      <p class="panel-intro">Calm sounds while your plant grows. Everything plays right here in your browser.</p>
       <div class="music-grid">
         <div class="card pad">
           <h3>Calming sounds</h3>
@@ -198,10 +263,15 @@
           <ul class="site-list" id="msite-list"></ul>
         </div>
       </div>
-    </section>
+    </div>
+  </dialog>
 
-    <section id="settings" class="block" aria-labelledby="settings-title">
-      <h2 id="settings-title" class="block-head">Settings</h2>
+  <dialog class="panel tone-slate" id="settings" aria-labelledby="settings-title">
+    <header class="panel-head">
+      <h2 id="settings-title">Settings</h2>
+      <button type="button" class="close-btn" data-close aria-label="Close settings"></button>
+    </header>
+    <div class="panel-body">
       <div class="settings-grid">
         <div class="card pad">
           <h3>Sites that nap while you focus</h3>
@@ -226,6 +296,14 @@
           </form>
           <p class="saved small muted" id="saved" aria-live="polite"></p>
 
+          <h3 class="mt" id="sky-heading">Garden sky</h3>
+          <p class="muted small">Plants grow day and night. The sky can follow your clock or stay the way you like it.</p>
+          <div class="seg sky-seg" role="radiogroup" aria-labelledby="sky-heading" id="sky-seg">
+            <button type="button" role="radio" data-sky="clock">Follow my clock</button>
+            <button type="button" role="radio" data-sky="day">Always day</button>
+            <button type="button" role="radio" data-sky="night">Always night</button>
+          </div>
+
           <h3 class="mt">Your data</h3>
           <p class="muted small">Everything stays in this browser. Nothing is ever sent anywhere.</p>
           <div class="row">
@@ -241,20 +319,42 @@
           <p class="small muted" id="uninstall-msg" aria-live="polite"></p>
         </div>
       </div>
-    </section>
-  </main>
-
-  <dialog id="reset-dialog" aria-labelledby="reset-title">
-    <h2 id="reset-title">Reset your garden?</h2>
-    <p>This deletes every plant, your coins, stickers, squishies, unlocked seeds and pots, and your history from this browser. It can't be undone. Your block list and timer settings are kept.</p>
-    <form method="dialog" class="row">
-      <button class="btn btn-secondary" value="cancel" autofocus>Keep my garden</button>
-      <button class="btn btn-danger" value="reset">Delete everything</button>
-    </form>
+      <p class="foot muted small">Focus Garden · no accounts, no tracking, no network requests · MIT licensed</p>
+    </div>
   </dialog>
 
-  <footer class="container foot muted small">
-    Focus Garden · no accounts, no tracking, no network requests · MIT licensed
-  </footer>
+  <dialog class="panel tone-gold welcome" id="welcome" aria-labelledby="welcome-title">
+    <header class="panel-head">
+      <h2 id="welcome-title">Welcome to your garden!</h2>
+      <button type="button" class="close-btn" data-close aria-label="Close welcome"></button>
+    </header>
+    <div class="panel-body welcome-body">
+      <div class="welcome-art" id="welcome-art"></div>
+      <div>
+        <ol class="steps">
+          <li><strong>Pick a seed</strong> and press <strong>Plant</strong> (here or in the toolbar popup).</li>
+          <li><strong>Stay focused</strong> until the timer ends and it blooms in your garden. Give up early and it wilts.</li>
+          <li><strong>Earn coins</strong> for seeds, pots and pets. Level up to open new plots.</li>
+        </ol>
+        <p id="perm-text">While a seed grows, distracting sites take a nap. To show a cute "this can wait" page with your timer (instead of Chrome's plain error page), Focus Garden needs access to <strong>only the sites on your block list</strong>. It never reads or changes any other site.</p>
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="grant">Allow for my block list</button>
+          <button type="button" class="btn btn-ghost" id="dismiss-welcome">Not now</button>
+        </div>
+        <p class="small muted">Tip: pin Focus Garden with the puzzle-piece icon in Chrome's toolbar so it's one click away.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="panel tone-red small-panel" id="reset-dialog" aria-labelledby="reset-title">
+    <header class="panel-head"><h2 id="reset-title">Reset your garden?</h2></header>
+    <div class="panel-body">
+      <p>This deletes every plant, your coins, stickers, pets, unlocked seeds and pots, and your history from this browser. It can't be undone. Your block list and timer settings are kept.</p>
+      <form method="dialog" class="row">
+        <button class="btn btn-secondary" value="cancel" autofocus>Keep my garden</button>
+        <button class="btn btn-danger" value="reset">Delete everything</button>
+      </form>
+    </div>
+  </dialog>
 </body>
 </html>

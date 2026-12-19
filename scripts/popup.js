@@ -3,9 +3,10 @@ import { plantSVG, speciesName } from '../lib/plants.js';
 import { SEEDS, seedById, potById, levelInfo } from '../lib/catalog.js';
 import { computeStats, formatClock, spokenTimeLeft, formatMinutes } from '../lib/stats.js';
 import { coinSVG, esc, burst } from '../lib/ui.js';
-import { squishySVG } from '../lib/squishies.js';
+import { squishySVG, squishyById } from '../lib/squishies.js';
 import { SOUNDS, soundById, soundIcon } from '../lib/sounds.js';
 import { listTracks } from '../lib/tracks.js';
+import { skyPhase, boostText, petLevel, PET_BOOSTS, VARIANTS } from '../lib/game.js';
 
 const $ = (id) => document.getElementById(id);
 const views = { idle: $('view-idle'), running: $('view-running'), result: $('view-result') };
@@ -211,6 +212,7 @@ function renderIdle(changed) {
 
   renderTray();
   renderBuy();
+  $('idle-title').textContent = sky === 'night' ? 'What will you grow tonight?' : 'What will you grow?';
   const { choice } = state;
   const surprise = choice.seed === 'surprise';
   const seedName = surprise ? 'mystery seed' : speciesName(choice.seed).toLowerCase();
@@ -255,7 +257,9 @@ function renderRunning(changed) {
   if (minute !== lastSpokenMinute || changed) {
     lastSpokenMinute = minute;
     $('clock-sr').textContent = spokenTimeLeft(left);
-    $('cheer').textContent = focus ? CHEERS[minute % CHEERS.length] : 'Stretch, sip some water, look out a window.';
+    // After dark the first cheer says moonlight instead of sunshine.
+    const cheer = CHEERS[minute % CHEERS.length].replace('sunshine', sky === 'night' ? 'moonlight' : 'sunshine');
+    $('cheer').textContent = focus ? cheer : 'Stretch, sip some water, look out a window.';
   }
 
   if (focus) {
@@ -274,7 +278,7 @@ function renderRunning(changed) {
     $('phase-label').textContent = 'Break time';
     const last = [...state.history].reverse().find((h) => h.status === 'grown');
     setPlant(`break-${last?.id || 'none'}`, last
-      ? { species: last.species, seed: last.seed, pot: last.pot, growth: 1, state: 'grown', sparkle: true, label: `Your ${speciesName(last.species).toLowerCase()}, fully grown` }
+      ? { species: last.species, seed: last.seed, pot: last.pot, growth: 1, state: 'grown', sparkle: true, variant: last.variant, label: `Your ${speciesName(last.species).toLowerCase()}, fully grown` }
       : { species: 'none', seed: 7, pot: state.choice.pot, growth: 0, state: 'idle' });
   }
 
@@ -320,15 +324,23 @@ function renderResult(changed) {
   let title, text, primary, secondary;
   let rewards = '';
   if (lastResult.status === 'grown' && item) {
-    const name = speciesName(item.species).toLowerCase();
+    const rare = item.variant && VARIANTS[item.variant];
+    const name = `${rare ? `${rare.name.toLowerCase()} ` : ''}${speciesName(item.species).toLowerCase()}`;
     title = `Your ${name} bloomed!`;
     text = `${formatMinutes(item.minutes)} of focus. It's been planted in your garden.`;
     if (lastResult.earned) rewards += `<span class="reward pop-in">${coinSVG}+${lastResult.earned} coins</span>`;
+    if (rare) rewards += `<span class="reward rare ${item.variant} pop-in">${rare.name} plant · ×${rare.mult} coins</span>`;
+    if (lastResult.lucky) rewards += `<span class="reward pet pop-in">${esc(squishyById('frog').name)} doubled your coins!</span>`;
     if (lastResult.newSticker) rewards += `<span class="reward sticker pop-in">New sticker: ${esc(speciesName(item.species))}</span>`;
     if (lastResult.levelUp) rewards += `<span class="reward level pop-in">Level up: ${esc(lastResult.levelUp)}</span>`;
+    if (lastResult.newPlot) rewards += `<span class="reward level pop-in">New plot unlocked</span>`;
+    if (lastResult.newSlot) rewards += `<span class="reward pet pop-in">New pet slot</span>`;
+    for (const up of lastResult.petUps || []) {
+      rewards += `<span class="reward pet pop-in">${esc(squishyById(up.id)?.name || up.id)} reached Lv ${up.level}</span>`;
+    }
     primary = { label: `Take a ${lastResult.nextBreak}-min ${lastResult.long ? 'long ' : ''}break`, run: () => act({ type: 'start', kind: 'break', minutes: lastResult.nextBreak }) };
     secondary = { label: 'Skip the break', run: () => act({ type: 'dismissResult' }) };
-    setPlant(`res-${item.id}`, { species: item.species, seed: item.seed, pot: item.pot, growth: 1, state: 'grown', sparkle: true, label: `Your fully grown ${name}, smiling` });
+    setPlant(`res-${item.id}`, { species: item.species, seed: item.seed, pot: item.pot, growth: 1, state: 'grown', sparkle: true, variant: item.variant, label: `Your fully grown ${name}, smiling` });
     if (celebrated !== item.id) {
       celebrated = item.id;
       burst($('burst'));
@@ -351,12 +363,24 @@ function renderResult(changed) {
     setPlant(`brk-${state.choice.pot}`, { species: 'none', seed: 7, pot: state.choice.pot, growth: 0, state: 'idle', label: 'An empty pot, ready for a seed' });
   }
   $('rewards').innerHTML = rewards;
+  renderBreakdown(lastResult.status === 'grown' && item ? lastResult : null);
   $('result-title').textContent = title;
   $('result-text').textContent = text;
   $('result-primary').textContent = primary.label;
   $('result-secondary').textContent = secondary.label;
   resultActions = { primary: primary.run, secondary: secondary.run };
   if (changed) $('result-title').focus();
+}
+
+/** How the coins for a bloom added up: focus minutes, the daily bonus, each pet's boost, a rare plant. */
+function renderBreakdown(res) {
+  const lines = res?.lines || [];
+  $('breakdown').hidden = lines.length < 2;
+  if (lines.length < 2) return;
+  $('breakdown-sum').textContent = `How you earned ${res.earned} coins`;
+  const rows = lines.map((l) => `<li${l.pet ? ' class="pet"' : ''}><span>${esc(l.label)}</span><b>${esc(l.amount)}</b></li>`);
+  rows.push(`<li class="total"><span>Total</span><b>${coinSVG}${res.earned}</b></li>`);
+  $('breakdown-list').innerHTML = rows.join('');
 }
 
 $('result-primary').addEventListener('click', () => resultActions.primary?.());
@@ -377,6 +401,7 @@ function renderFooter() {
 
 function render() {
   if (!state) return;
+  renderSky();
   const name = state.session ? 'running' : state.lastResult ? 'result' : 'idle';
   const changed = showView(name);
   if (name === 'running') renderRunning(changed);
@@ -455,15 +480,42 @@ $('sound-more').addEventListener('click', (e) => {
 listTracks().then((t) => { trackCount = t.length; if (state) render(); }).catch(() => { trackCount = 0; });
 buildSoundChips();
 
+// ---------- sky and pet buddy ----------
+
+let sky = 'day';
+let skyKey = '';
+const SUN = '<svg viewBox="0 0 40 40"><g stroke="#e0a21a" stroke-width="2.6" stroke-linecap="round"><path d="M20 3v4M20 33v4M3 20h4M33 20h4M8 8l2.8 2.8M29.2 29.2 32 32M8 32l2.8-2.8M29.2 10.8 32 8"/></g><circle cx="20" cy="20" r="8.5" fill="#ffd54d" stroke="#e0a21a" stroke-width="2.4"/></svg>';
+const MOON = '<svg viewBox="0 0 40 40"><path d="M25 6a14 14 0 1 0 9 22A11.5 11.5 0 0 1 25 6Z" fill="#fff1b8" stroke="#d9b65a" stroke-width="2.2" stroke-linejoin="round"/><g fill="#fff6cf"><circle cx="7" cy="9" r="1.4"/><circle cx="34" cy="6" r="1.1"/><circle cx="36" cy="16" r="1.3"/></g></svg>';
+
+/** The popup follows the same sky as the garden: sunny by day, moon and stars after dark. */
+function renderSky() {
+  sky = skyPhase(new Date(), state.settings.sky);
+  if (sky === skyKey) return;
+  skyKey = sky;
+  document.body.dataset.sky = sky;
+  $('sky-deco').innerHTML = sky === 'night' ? MOON : SUN;
+}
+
 let buddyKey = '';
 function renderBuddy() {
-  // One of the squishies placed in your garden keeps you company (a different one each day).
-  const ids = Object.keys(state.decor.placed);
+  // One of the pets helping in your garden keeps you company (a different one each day).
+  const ids = state.pets.equipped;
   const id = ids.length ? ids[new Date().getDate() % ids.length] : '';
-  if (id === buddyKey) return;
-  buddyKey = id;
-  $('buddy').innerHTML = id ? squishySVG(id) : '';
+  const level = id ? petLevel(state.pets.xp[id] || 0).level : 0;
+  const key = `${id}|${level}`;
+  if (key === buddyKey) return;
+  buddyKey = key;
+  const b = $('buddy');
+  b.hidden = !id;
+  if (!id) return;
+  const pet = squishyById(id);
+  const tip = `${pet.name} (Lv ${level}) is helping: ${PET_BOOSTS[id].name}, ${boostText(id, level)}`;
+  b.innerHTML = squishySVG(id);
+  b.title = tip;
+  b.setAttribute('aria-label', `${tip}. Open pets`);
 }
+$('buddy').addEventListener('click', () => openPage('garden.html#pets'));
+$('open-settings').addEventListener('click', () => openPage('garden.html#settings'));
 
 async function refresh() {
   state = await loadAll();

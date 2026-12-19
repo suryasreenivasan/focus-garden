@@ -3,9 +3,10 @@
 
 import { loadAll, originsFor } from './lib/store.js';
 import { newSeed, speciesName } from './lib/plants.js';
-import { seedById, potById, coinsFor, levelInfo } from './lib/catalog.js';
+import { seedById, potById, levelInfo } from './lib/catalog.js';
 import { squishyById } from './lib/squishies.js';
 import { dayKey } from './lib/stats.js';
+import { bloomReward, addPetXp, helpersOf, plotsFor, petSlotsFor, VARIANTS } from './lib/game.js';
 
 const ALARM_END = 'phase-end';
 const ALARM_TICK = 'badge-tick';
@@ -79,7 +80,7 @@ async function reconcile() {
 // ---------- messages from the popup / pages ----------
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  const handlers = { start, giveUp, dismissResult, buy, musicPlay, musicStop, musicVolume, restoreTabs, prepareUninstall, cancelUninstall };
+  const handlers = { start, giveUp, dismissResult, buy, equip, musicPlay, musicStop, musicVolume, restoreTabs, prepareUninstall, cancelUninstall };
   const fn = handlers[msg?.type];
   if (!fn || msg.target === 'offscreen') return false;
   fn(msg)
@@ -150,19 +151,20 @@ async function giveUp() {
   return lastResult;
 }
 
-/** Spend coins on a seed, pot or squishy. A new seed or pot is also picked for the next session. */
+/** Spend coins on a seed, pot or pet. A new seed or pot is also picked for the next session. */
 async function buy({ kind, id }) {
-  const { coins, unlocked, choice, decor } = await loadAll();
-  if (kind === 'squishy') {
+  const { coins, unlocked, choice, pets, slots } = await loadAll();
+  if (kind === 'pet' || kind === 'squishy') {
     const sq = squishyById(id);
-    if (!sq) throw new Error('That squishy does not exist.');
-    if (decor.owned.includes(id)) throw new Error(`You already have ${sq.name}.`);
+    if (!sq) throw new Error('That pet does not exist.');
+    if (pets.owned.includes(id)) throw new Error(`You already have ${sq.name}.`);
     if (coins < sq.price) throw new Error(`You need ${sq.price - coins} more coins.`);
-    decor.owned.push(id);
-    // Drop it somewhere on the grass; it can be dragged anywhere afterwards.
-    decor.placed[id] = { x: 12 + Math.round(Math.random() * 76), y: 80 + Math.round(Math.random() * 10) };
-    await chrome.storage.local.set({ coins: coins - sq.price, decor });
-    return { coins: coins - sq.price };
+    pets.owned.push(id);
+    // A new pet starts helping straight away if there's a free slot.
+    const equipped = pets.equipped.length < slots;
+    if (equipped) pets.equipped.push(id);
+    await chrome.storage.local.set({ coins: coins - sq.price, pets });
+    return { coins: coins - sq.price, equipped };
   }
   const item = kind === 'seed' ? seedById(id) : kind === 'pot' ? potById(id) : null;
   if (!item) throw new Error('That item does not exist.');
@@ -178,13 +180,30 @@ async function buy({ kind, id }) {
   return { coins: coins - item.price };
 }
 
+/** Choose which pets help. Only as many as your garden level has slots for. */
+async function equip({ id, on }) {
+  const { pets, slots } = await loadAll();
+  const sq = squishyById(id);
+  if (!sq || !pets.owned.includes(id)) throw new Error('Adopt that pet first.');
+  if (on && !pets.equipped.includes(id)) {
+    if (pets.equipped.length >= slots) {
+      throw new Error(`All ${slots} pet slot${slots === 1 ? ' is' : 's are'} full. Unequip a pet first.`);
+    }
+    pets.equipped.push(id);
+  } else if (!on) {
+    pets.equipped = pets.equipped.filter((x) => x !== id);
+  }
+  await chrome.storage.local.set({ pets });
+  return pets;
+}
+
 async function dismissResult() {
   await chrome.storage.local.set({ lastResult: null });
 }
 
 /** Called when the timer runs out (alarm) or on startup if it ran out while Chrome was closed. */
 async function finishPhase() {
-  const { session, history, settings, cycle, coins } = await loadAll();
+  const { session, history, settings, cycle, coins, pets } = await loadAll();
   if (!session) {
     await endPhaseCleanup();
     return;
@@ -196,40 +215,53 @@ async function finishPhase() {
     const newSticker = !grownBefore.some((h) => h.species === session.species);
     const levelBefore = levelInfo(grownBefore.length);
     const levelAfter = levelInfo(grownBefore.length + 1);
-    const earned = coinsFor(session.minutes, firstToday);
+    const bloomedAt = Math.min(now, session.endsAt);
+    const reward = bloomReward({ minutes: session.minutes, firstToday, pets: helpersOf(pets), date: new Date(bloomedAt) });
+    const earned = reward.coins;
+    const grew = addPetXp(pets, session.minutes); // pets learn from every minute they helped
     history.push({
       id: session.id,
       species: session.species,
       seed: session.seed,
       pot: session.pot,
       startedAt: session.startedAt,
-      endedAt: Math.min(now, session.endsAt),
+      endedAt: bloomedAt,
       minutes: session.minutes,
       focusedMinutes: session.minutes,
       status: 'grown',
+      ...(reward.variant ? { variant: reward.variant } : {}),
     });
     const nextCycle = cycle + 1;
     const long = nextCycle % settings.longBreakEvery === 0;
     const nextBreak = long ? settings.longBreakMinutes : settings.breakMinutes;
+    const leveled = levelAfter.level > levelBefore.level;
     await chrome.storage.local.set({
       session: null,
       history,
       cycle: long ? 0 : nextCycle,
       coins: coins + earned,
+      pets: grew.pets,
       lastResult: {
         status: 'grown',
         id: session.id,
         nextBreak,
         long,
         earned,
+        lines: reward.lines,
+        variant: reward.variant,
+        lucky: reward.lucky,
         newSticker,
-        levelUp: levelAfter.level > levelBefore.level ? levelAfter.title : null,
+        levelUp: leveled ? levelAfter.title : null,
+        newPlot: leveled && plotsFor(levelAfter.level) > plotsFor(levelBefore.level),
+        newSlot: leveled && petSlotsFor(levelAfter.level) > petSlotsFor(levelBefore.level),
+        petUps: grew.ups,
         at: now,
       },
     });
     await endPhaseCleanup('focus');
+    const rare = reward.variant ? `${VARIANTS[reward.variant].name.toLowerCase()} ` : '';
     notify(
-      `Your ${speciesName(session.species).toLowerCase()} has grown!`,
+      `Your ${rare}${speciesName(session.species).toLowerCase()} has grown!`,
       `+${earned} coins! ${session.minutes} minutes of focus done. Time for a ${nextBreak}-minute ${long ? 'long ' : ''}break.`,
     );
     if (settings.autoStartBreak) await startPhase('break', nextBreak);

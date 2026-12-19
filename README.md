@@ -3,7 +3,7 @@
 <h1 align="center">Focus Garden</h1>
 
 <p align="center">A cozy focus game for Chrome. Pick a seed, plant it, and stay focused while it grows.<br>
-Distracting sites take a nap until it blooms. Every bloom earns coins for new seeds, pots and squishies.</p>
+Distracting sites take a nap until it blooms. Every bloom earns coins for new seeds, pots and pets.</p>
 
 <p align="center">
   <img src="docs/screenshots/popup-idle.png" width="250" alt="Popup: a seed tray with a daisy, tulip and locked seeds, a sleepy pot and a Plant button">
@@ -22,15 +22,17 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
 1. **Pick a seed** in the popup: daisy, tulip, or a mystery "Surprise" seed. More seeds unlock with coins.
 2. **Plant & focus.** Choose a length (Sprint 15, Classic 25, Deep 50 or your own) and press Plant. Your plant grows live, minute by minute, and the pot smiles back at you. Tap the play button for calming sounds or your own music.
 3. **Distracting sites nap** while it grows. Open one and you see a cute page with your plant and the time left instead.
-4. **It blooms** when the timer ends: confetti, sparkles, **coins** (1 per focus minute, +5 for your first plant of the day), and a **sticker** the first time you grow a new kind. Then take a break.
-5. **Give up early and it wilts.** The pot looks a little sad, and the wilted plant goes in your journal (not your garden).
+4. **It blooms** when the timer ends: confetti, sparkles, **coins** (1 per focus minute, +5 for your first plant of the day, plus your pets' boosts), and a **sticker** the first time you grow a new kind. Sometimes it blooms **rare**. Then take a break.
+5. **Your garden grows.** Each plot holds 6 plants, and every level opens a new plot, up to 6 plots (36 plants). When they're full, your oldest plants rest in your journal to make room.
+6. **Give up early and it wilts.** The pot looks a little sad, and the wilted plant goes in your journal (not your garden).
 
 ## Features
 
 - **7 plants to collect:** daisy, tulip, sunflower, cactus, fern, strawberry and a cherry blossom tree. Every plant is drawn in code from a random seed, so no two look exactly the same.
 - **8 pots** with little faces, from terracotta to polka dot and golden. Buy them in the shop.
-- **8 squishies** to adopt (Mochi Bunny, Lil Frog, Cloud Puff, Wish Star and more). Drag them anywhere in your garden, or tap one to squish it. One of them keeps you company in the popup.
-- **Your garden:** a sunny illustrated meadow with planter rows, a fence, butterflies and a smiling sun (a starry night with fireflies in dark mode). Every plant you grow stays, and there's a full-screen mode. Garden **levels** go from *Seed Sitter* to *Master Botanist*.
+- **8 pets** to adopt (Mochi Bunny, Lil Frog, Cloud Puff, Wish Star and more). Each has a **boost**: Mochi Bunny adds coins to every bloom, Puffy Chick helps in the morning, Berry Cat in the evening, Lil Frog sometimes doubles your coins, and Bumble Bun and Wish Star make rare plants more likely. Equip up to 3 (slots open at levels 1, 3 and 5). Pets level up from the focus minutes they help with, which makes their boosts stronger. They wander your garden, and tapping one shows its boost. Boosts only change coins, never your timer or your block list.
+- **Rare plants:** any plant can bloom **Golden** (×2 coins) or **Rainbow** (×3), and plants that bloom at night can come out **Moonlit** (×1.5). Collect them in the sticker book.
+- **Your garden:** a full-screen garden in a cozy game style, with a sky that follows your clock: sunrise, a smiling sun by day, a sunset, then a sleepy moon, stars and fireflies at night. Plants grow day and night (you can also keep it always day or always night). Planter plots, butterflies, a level bar, your coins, and buttons for the shop, pets, stickers, journal, music and settings. Press **F** or the corner button for full screen. Garden **levels** go from *Seed Sitter* to *Master Botanist*.
 - **Calming focus sounds:** soft rain, ocean waves, forest birds, a music box, a campfire and a cozy hum, all generated live in your browser (no audio files, no streaming). Play and pause from the popup, set the volume, and have them start automatically with each focus session.
 - **Your tabs are safe:** when focus time ends (or you give up), every napping tab goes straight back to the page it was on, with no clicking needed. To uninstall, use **Settings → Restore tabs & remove safely**, which brings napping tabs back before Chrome removes the extension.
 - **Your own music:** add songs from your computer for a shuffled "My music" playlist (stored only in your browser), or allow a music site like `music.youtube.com` to keep working during focus even though YouTube naps.
@@ -39,21 +41,27 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
 - **Accessible:** works with the keyboard and screen readers (the timer is announced once a minute), follows your light/dark setting, respects "reduce motion", and the chart has a data table for screen readers.
 - **Private by design:** no accounts, no analytics, no network requests. See [Privacy](#privacy).
 
-| Your garden | Shop | Sticker book |
+<p align="center"><img src="docs/screenshots/garden.png" width="820" alt="Garden page: a full-screen sunny garden with plots of smiling potted plants, pets on the grass, a level bar, coins, a settings gear, a full-screen button, menu buttons and a big Plant button"></p>
+
+| The garden at night | Pets | Shop |
 | --- | --- | --- |
-| <img src="docs/screenshots/garden.png" alt="Garden page: a sunny meadow full of smiling potted plants with a level progress bar"> | <img src="docs/screenshots/shop.png" alt="Shop with seed, pot and squishy cards, prices in coins"> | <img src="docs/screenshots/stickers.png" alt="Sticker book with collected plants as tilted stickers"> |
+| <img src="docs/screenshots/garden-night.png" alt="The same garden at night: a sleepy moon, stars and fireflies, and a note that plants still grow by moonlight"> | <img src="docs/screenshots/pets.png" alt="Pets panel: three pet slots in use and cards for every pet with its boost, level and Equip or Adopt buttons"> | <img src="docs/screenshots/shop.png" alt="Shop panel with seed cards and prices in coins"> |
 
-| Music | Sounds in the popup | On a break |
+| Sticker book | Focus journal | Music |
 | --- | --- | --- |
-| <img src="docs/screenshots/music.png" alt="Music section: calming sound tiles, your own music files and allowed music sites"> | <img src="docs/screenshots/popup-music.png" width="220" alt="Popup with the sound picker open and Music box playing"> | <img src="docs/screenshots/popup-break.png" width="220" alt="Popup during a break with a blue progress ring"> |
+| <img src="docs/screenshots/stickers.png" alt="Sticker book with collected plants as tilted stickers and the three rare plants"> | <img src="docs/screenshots/journal.png" alt="Focus journal: streak, total time, plants grown and a 14-day chart"> | <img src="docs/screenshots/music.png" alt="Music panel: calming sound tiles, your own music files and allowed music sites"> |
 
-| Cute blocked page | Plant wilted | Dark mode |
+| Cute blocked page | Popup at night | Plant wilted |
 | --- | --- | --- |
-| <img src="docs/screenshots/blocked-page.png" alt="Blocked page: 'Shh… youtube.com is napping.' with the growing plant and time left"> | <img src="docs/screenshots/popup-wilted.png" width="220" alt="Popup after giving up: a sad pot with a wilted plant"> | <img src="docs/screenshots/garden-dark.png" alt="Garden page at night in dark mode"> |
+| <img src="docs/screenshots/blocked-page.png" alt="Blocked page: 'Shh… youtube.com is napping.' with the growing plant and time left"> | <img src="docs/screenshots/popup-night.png" width="220" alt="Popup at night: a starry plant stage with a moon, a pet buddy and 'What will you grow tonight?'"> | <img src="docs/screenshots/popup-wilted.png" width="220" alt="Popup after giving up: a sad pot with a wilted plant"> |
 
-<details><summary>Settings page</summary>
+| Sounds in the popup | On a break | Dark mode |
+| --- | --- | --- |
+| <img src="docs/screenshots/popup-music.png" width="220" alt="Popup with the sound picker open and Music box playing"> | <img src="docs/screenshots/popup-break.png" width="220" alt="Popup during a break with a blue progress ring"> | <img src="docs/screenshots/garden-dark.png" alt="Dark mode: the focus journal panel in dark colours over the sunny garden"> |
 
-<img src="docs/screenshots/settings.png" alt="Settings: block list editor, timer lengths and data controls">
+<details><summary>Settings (the gear in the garden or the popup)</summary>
+
+<img src="docs/screenshots/settings.png" alt="Settings: block list editor, timer lengths, garden sky (follow my clock, always day, always night) and data controls">
 </details>
 
 ## Install (unpacked)
@@ -85,7 +93,7 @@ If you remove Focus Garden from `chrome://extensions` in the middle of a focus s
 
 Focus Garden is a fully offline tool.
 
-- **All data stays in your browser** in `chrome.storage.local`: your settings, block list, session history, coins, unlocked seeds and pots, and where your squishies sit. Music files you add are kept in the extension's own IndexedDB storage and never uploaded. You can download it as JSON or delete it from the Settings section at any time. Uninstalling the extension removes it.
+- **All data stays in your browser** in `chrome.storage.local`: your settings, block list, session history, coins, unlocked seeds and pots, and your pets. Music files you add are kept in the extension's own IndexedDB storage and never uploaded. You can download it as JSON or delete it from the Settings section at any time. Uninstalling the extension removes it.
 - **No network requests.** No servers, accounts, analytics, ads, remote fonts or remote code. The calming sounds are synthesized on your computer with the Web Audio API.
 - **It never reads your pages or browsing history.** Blocking uses Chrome's `declarativeNetRequest` rules, so Chrome does the matching itself and the extension never sees which pages you visit. It only touches tabs twice: when a session starts it reloads tabs already open on a blocked site (it can only see those sites, if you allowed them) so the block applies straight away, and when the session ends it sends its own napping pages back to the address they came from.
 
@@ -115,8 +123,9 @@ chrome.storage.local                        ← single source of truth; pages re
 ```
 
 - `lib/plants.js` draws every plant and pot as SVG from its species, a random seed, its pot and how grown it is (0–1). The popup and the blocked page redraw it as the session goes on.
-- `lib/catalog.js` lists the seeds, pots, prices, coin rewards and garden levels.
-- `lib/squishies.js` lists and draws the squishies.
+- `lib/catalog.js` lists the seeds, pots, prices and garden levels.
+- `lib/game.js` holds the game rules: plots per level, pet slots, pet boosts and levels, rare plants, the sky by time of day, and the coins for each bloom (with the line-by-line breakdown the popup shows). It has no Chrome calls, so the tests can check it with fixed random numbers.
+- `lib/squishies.js` lists and draws the pets.
 - `scripts/offscreen.js` is the sound engine: rain, waves, birds, chimes and the fire are built from filtered noise and oscillators. `lib/tracks.js` stores your own music files in IndexedDB.
 - `lib/stats.js` turns the history into streaks, totals and per-day numbers.
 - Blocking uses session rules, which Chrome clears automatically on restart. On startup the worker rebuilds them from storage (or finishes a session whose time ran out while Chrome was closed), so a site can't end up blocked forever.
@@ -125,9 +134,9 @@ chrome.storage.local                        ← single source of truth; pages re
 
 No build step and no dependencies. Edit the files, then press the reload icon on the extension's card in `chrome://extensions`.
 
-- `dev/preview.html` shows every plant at every growth stage, plus every pot and every squishy. Serve the folder (`python -m http.server`) and open `/dev/preview.html`.
+- `dev/preview.html` shows every plant at every growth stage, plus every pot and every pet. Serve the folder (`python -m http.server`) and open `/dev/preview.html`.
 - `dev/make_icons.py` redraws the toolbar icons (needs Python and Pillow).
-- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: picking and buying seeds, coins, blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the shop, squishies, focus sounds and your own music, allowed music sites, napping tabs coming back, and settings. It uses only Python's standard library and takes 3 to 5 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
+- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: picking and buying seeds, coins and the game rules (boosts, rare plants, plots, the sky), blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the garden's plots and panels, adopting and equipping pets, focus sounds and your own music, allowed music sites, napping tabs coming back, settings and the night sky. It uses only Python's standard library and takes 3 to 5 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
 - To debug the service worker, click **service worker** on the extension's card.
 
 ## License
