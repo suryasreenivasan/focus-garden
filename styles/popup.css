@@ -284,3 +284,20 @@ body[data-sky='day'] .sky-deco svg, body[data-sky='dawn'] .sky-deco svg { animat
   .pill.level { color: #3b2a22; }
   .breakdown li.pet span { color: #ff9cc2; }
 }
+
+/* First-time intro */
+.gear.help svg { width: 20px; height: 20px; }
+.gear.help:hover svg { transform: scale(1.12); }
+.intro { align-self: stretch; text-align: left; padding: 12px 14px; border: 2.5px solid var(--ol); border-radius: 16px; background: #fff8e0; box-shadow: 0 3px 0 var(--ol); animation: intro-in 0.35s cubic-bezier(0.3, 1.45, 0.6, 1); }
+@keyframes intro-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
+.intro-title { margin: 0 0 8px; font-weight: 900; color: var(--ol); }
+.intro-steps { margin: 0 0 10px; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 7px; }
+.intro-steps li { counter-increment: s; position: relative; padding-left: 32px; font-size: 0.88rem; line-height: 1.35; color: var(--ink-2); }
+.intro-steps li::before {
+  content: counter(s); position: absolute; left: 0; top: -1px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 8px;
+  border: 2px solid var(--ol); background: linear-gradient(#ffe68a, #f4b52c); color: #fff; font-weight: 900; font-size: 0.78rem;
+  text-shadow: 0 1px 0 var(--ol), 1px 0 0 var(--ol), -1px 0 0 var(--ol), 0 -1px 0 var(--ol);
+}
+.intro .row { display: flex; align-items: center; gap: 12px; }
+.intro .btn { padding: 6px 16px; }
+@media (prefers-color-scheme: dark) { .intro { background: #3a2e40; } .intro-title { color: var(--ink); } }

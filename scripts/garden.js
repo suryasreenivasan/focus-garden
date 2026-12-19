@@ -371,6 +371,7 @@ function openPanel(id, scrollTo) {
   const dialog = $(id);
   if (!dialog) return;
   document.querySelectorAll('dialog[open]').forEach((d) => d !== dialog && d.close());
+  if (id === 'welcome' && !dialog.open) showTourPage(0);
   if (!dialog.open) dialog.showModal();
   if (location.hash !== `#${scrollTo || id}`) history.replaceState(null, '', `#${scrollTo || id}`);
   if (scrollTo) $(scrollTo)?.scrollIntoView({ block: 'start' });
@@ -409,19 +410,56 @@ document.querySelectorAll('dialog').forEach((dialog) => {
 // ---------- welcome ----------
 
 let welcomeChecked = false;
+let tourPage = 0;
+const tourPages = [...document.querySelectorAll('.tour-page')];
+
+/** Little scenes for the guide, drawn with the game's own plants, coins and pets. */
+function tourArt() {
+  const art = {
+    plant: `<div class="ta-row">${plantSVG({ species: 'tulip', seed: 4, pot: 'terracotta', growth: 0.08, state: 'growing' })}<span class="ta-arrow">▶</span>${plantSVG({ species: 'sunflower', seed: 11, pot: 'pink', growth: 0.35, state: 'growing' })}</div>`,
+    focus: `<div class="ta-timer">${plantSVG({ species: 'sunflower', seed: 11, pot: 'pink', growth: 0.65, state: 'growing' })}<span class="ta-clock">25:00</span></div>`,
+    nap: `<div class="ta-nap"><div class="ta-site"><span class="ta-bar"><i></i><i></i><i></i></span><span class="ta-zzz">z<small>z</small><sub>z</sub></span><span class="ta-moon"></span></div><p>This can wait!</p></div>`,
+    coins: `<div class="ta-row">${plantSVG({ species: 'tulip', seed: 4, pot: 'terracotta', growth: 1, state: 'grown', variant: 'golden' })}<span class="ta-coins">${coinSVG}<b>+12</b></span></div>`,
+    pets: `<div class="ta-row ta-pets">${squishySVG('bunny')}${squishySVG('chick')}${squishySVG('frog')}</div>`,
+  };
+  tourPages.forEach((page) => { page.querySelector('.tour-art').innerHTML = art[page.dataset.art]; });
+  $('tour-dots').innerHTML = tourPages.map((_, i) => `<button type="button" class="tour-dot" data-page="${i}" aria-label="Step ${i + 1}"></button>`).join('');
+}
+tourArt();
+
+function showTourPage(n) {
+  tourPage = Math.max(0, Math.min(tourPages.length - 1, n));
+  tourPages.forEach((page, i) => { page.hidden = i !== tourPage; });
+  document.querySelectorAll('.tour-dot').forEach((dot, i) => dot.setAttribute('aria-current', i === tourPage ? 'step' : 'false'));
+  const last = tourPage === tourPages.length - 1;
+  $('tour-back').style.visibility = tourPage === 0 ? 'hidden' : '';
+  $('tour-next').textContent = last ? 'Start growing' : 'Next';
+}
 
 function renderWelcome() {
   const missing = state.settings.blocklist.filter((d) => !granted.has(d));
-  $('welcome-art').innerHTML = plantSVG({ species: 'sunflower', seed: 11, pot: 'pink', growth: 1, state: 'grown', sparkle: true });
-  $('grant').hidden = missing.length === 0;
-  $('perm-text').hidden = missing.length === 0;
-  // With nothing left to allow, the only button left starts the game instead of saying "Not now".
-  $('dismiss-welcome').textContent = missing.length ? 'Not now' : 'Start growing';
-  $('dismiss-welcome').className = missing.length ? 'btn btn-ghost' : 'btn btn-primary';
+  $('tour-perm').hidden = missing.length === 0;
   if (welcomeChecked) return;
   welcomeChecked = true;
-  if (!location.hash && !state.welcomeDismissed && missing.length > 0) openPanel('welcome');
+  // The first time the garden opens, walk through how it works.
+  if (!location.hash && !state.welcomeDismissed) openPanel('welcome');
 }
+
+$('tour-back').addEventListener('click', () => showTourPage(tourPage - 1));
+$('tour-next').addEventListener('click', () => {
+  if (tourPage < tourPages.length - 1) showTourPage(tourPage + 1);
+  else $('welcome').close();
+});
+$('tour-dots').addEventListener('click', (e) => {
+  const dot = e.target.closest('.tour-dot');
+  if (dot) showTourPage(Number(dot.dataset.page));
+});
+$('welcome').addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea')) return;
+  if (e.key === 'ArrowRight') showTourPage(tourPage + 1);
+  if (e.key === 'ArrowLeft') showTourPage(tourPage - 1);
+});
+$('open-help').addEventListener('click', () => openPanel('welcome'));
 
 $('grant').addEventListener('click', async () => {
   // permissions.request must run directly inside the click, before any other await.
@@ -432,7 +470,6 @@ $('grant').addEventListener('click', async () => {
   }
   refresh();
 });
-$('dismiss-welcome').addEventListener('click', () => $('welcome').close());
 $('welcome').addEventListener('close', () => chrome.storage.local.set({ welcomeDismissed: true }));
 
 // ---------- toasts ----------

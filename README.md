@@ -26,6 +26,13 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
 5. **Your garden grows.** Each plot holds 6 plants, and every level opens a new plot, up to 6 plots (36 plants). When they're full, your oldest plants rest in your journal to make room.
 6. **Give up early and it wilts.** The pot looks a little sad, and the wilted plant goes in your journal (not your garden).
 
+New here? The first time you open Focus Garden, a short 5-step guide walks you through all of this, and the popup shows a quick 3-step intro. Open the guide again any time with the **?** button in the garden or the popup.
+
+<table><tr>
+<td width="70%"><img src="docs/screenshots/welcome-guide.png" alt="The first-run guide in the garden: step 1 of 5, Plant a seed, with Next and step dots"></td>
+<td width="30%"><img src="docs/screenshots/popup-intro.png" alt="The popup's first-time intro: three numbered steps with a Got it button"></td>
+</tr></table>
+
 ## Features
 
 - **7 plants to collect:** daisy, tulip, sunflower, cactus, fern, strawberry and a cherry blossom tree. Every plant is drawn in code from a random seed, so no two look exactly the same.
@@ -74,7 +81,7 @@ Focus Garden isn't on the Chrome Web Store yet. You can load it straight from a 
 2. In Chrome, go to `chrome://extensions`.
 3. Turn on **Developer mode** (top-right switch).
 4. Click **Load unpacked** and choose the folder that contains `manifest.json`. After **Extract All** on Windows that's usually the *second* `focus-garden-main` folder, inside the first one. If Chrome says the manifest is missing, you picked the outer folder.
-5. A welcome tab opens. Click **Allow for my block list** if you want the cute blocked page (see below).
+5. A welcome tab opens with a short guide to how it works. On its last step, click **Allow for my block list** if you want the cute blocked page (see below).
 6. Pin it: click the puzzle-piece icon in the toolbar, then the pin next to Focus Garden.
 
 Keep the folder where it is: Chrome loads Focus Garden from it, so deleting or moving it breaks the extension.
@@ -136,7 +143,7 @@ No build step and no dependencies. Edit the files, then press the reload icon on
 
 - `dev/preview.html` shows every plant at every growth stage, plus every pot and every pet. Serve the folder (`python -m http.server`) and open `/dev/preview.html`.
 - `dev/make_icons.py` redraws the toolbar icons (needs Python and Pillow).
-- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: picking and buying seeds, coins and the game rules (boosts, rare plants, plots, the sky), blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the garden's plots and panels, adopting and equipping pets, focus sounds and your own music, allowed music sites, napping tabs coming back, settings and the night sky. It uses only Python's standard library and takes 3 to 5 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
+- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: the first-run guide and intro, picking and buying seeds, coins and the game rules (boosts, rare plants, plots, the sky), blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the garden's plots and panels, adopting and equipping pets, focus sounds and your own music, allowed music sites, napping tabs coming back, settings and the night sky. It uses only Python's standard library and takes 3 to 5 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
 - To debug the service worker, click **service worker** on the extension's card.
 
 ## License

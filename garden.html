@@ -96,6 +96,9 @@
 
       <div class="hud-right">
         <span class="coin-pill" id="coins"></span>
+        <button type="button" class="icon-btn help-btn" id="open-help" aria-label="How it works" title="How it works">
+          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M11.5 12.2a4.6 4.6 0 1 1 6.6 4.1c-1.4.7-2.1 1.6-2.1 3.1v.6" fill="none" stroke="#3b2a22" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="25" r="2.2" fill="#3b2a22"/></svg>
+        </button>
         <button type="button" class="icon-btn" id="open-settings" aria-label="Settings" title="Settings">
           <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M13.4 6.1 L13.8 3.0 L18.2 3.0 L18.6 6.1 L21.1 7.2 L23.6 5.2 L26.8 8.4 L24.8 10.9 L25.9 13.4 L29.0 13.8 L29.0 18.2 L25.9 18.6 L24.8 21.1 L26.8 23.6 L23.6 26.8 L21.1 24.8 L18.6 25.9 L18.2 29.0 L13.8 29.0 L13.4 25.9 L10.9 24.8 L8.4 26.8 L5.2 23.6 L7.2 21.1 L6.1 18.6 L3.0 18.2 L3.0 13.8 L6.1 13.4 L7.2 10.9 L5.2 8.4 L8.4 5.2 L10.9 7.2Z" fill="#fff" stroke="#3b2a22" stroke-width="2.2" stroke-linejoin="round"/><circle cx="16" cy="16" r="4.3" fill="#c9d6e8" stroke="#3b2a22" stroke-width="2.2"/></svg>
         </button>
@@ -325,24 +328,62 @@
 
   <dialog class="panel tone-gold welcome" id="welcome" aria-labelledby="welcome-title">
     <header class="panel-head">
-      <h2 id="welcome-title">Welcome to your garden!</h2>
-      <button type="button" class="close-btn" data-close aria-label="Close welcome"></button>
+      <h2 id="welcome-title">How Focus Garden works</h2>
+      <button type="button" class="close-btn" data-close aria-label="Close the guide"></button>
     </header>
-    <div class="panel-body welcome-body">
-      <div class="welcome-art" id="welcome-art"></div>
-      <div>
-        <ol class="steps">
-          <li><strong>Pick a seed</strong> and press <strong>Plant</strong> (here or in the toolbar popup).</li>
-          <li><strong>Stay focused</strong> until the timer ends and it blooms in your garden. Give up early and it wilts.</li>
-          <li><strong>Earn coins</strong> for seeds, pots and pets. Level up to open new plots.</li>
-        </ol>
-        <p id="perm-text">While a seed grows, distracting sites take a nap. To show a cute "this can wait" page with your timer (instead of Chrome's plain error page), Focus Garden needs access to <strong>only the sites on your block list</strong>. It never reads or changes any other site.</p>
-        <div class="row">
-          <button type="button" class="btn btn-primary" id="grant">Allow for my block list</button>
-          <button type="button" class="btn btn-ghost" id="dismiss-welcome">Not now</button>
-        </div>
-        <p class="small muted">Tip: pin Focus Garden with the puzzle-piece icon in Chrome's toolbar so it's one click away.</p>
+    <div class="panel-body tour">
+      <ol class="tour-pages" id="tour-pages">
+        <li class="tour-page" data-art="plant">
+          <div class="tour-art" aria-hidden="true"></div>
+          <div class="tour-text">
+            <p class="tour-step">Step 1 of 5</p>
+            <h3>Plant a seed</h3>
+            <p>Pick a seed and how long you want to focus, then press <strong>Plant</strong>. You can plant from the toolbar popup or with the big <strong>Plant</strong> button in your garden.</p>
+          </div>
+        </li>
+        <li class="tour-page" data-art="focus">
+          <div class="tour-art" aria-hidden="true"></div>
+          <div class="tour-text">
+            <p class="tour-step">Step 2 of 5</p>
+            <h3>Stay focused while it grows</h3>
+            <p>Your plant grows while the timer runs. Finish and it <strong>blooms</strong> in your garden. Give up early and it wilts, so stick with it! Then take a short break.</p>
+          </div>
+        </li>
+        <li class="tour-page" data-art="nap">
+          <div class="tour-art" aria-hidden="true"></div>
+          <div class="tour-text">
+            <p class="tour-step">Step 3 of 5</p>
+            <h3>Distracting sites take a nap</h3>
+            <p>While you focus, the sites on your block list are paused. When the timer ends they wake up again, and tabs that were napping go back to normal. You choose the list in <strong>Settings</strong>.</p>
+          </div>
+        </li>
+        <li class="tour-page" data-art="coins">
+          <div class="tour-art" aria-hidden="true"></div>
+          <div class="tour-text">
+            <p class="tour-step">Step 4 of 5</p>
+            <h3>Earn coins and level up</h3>
+            <p>Every bloom earns <strong>coins</strong> and XP. Spend coins in the <strong>Shop</strong> on seeds and pots. Each level opens a new plot with room for 6 more plants, and lucky blooms come out <strong>Golden</strong>, <strong>Rainbow</strong> or <strong>Moonlit</strong> for extra coins.</p>
+          </div>
+        </li>
+        <li class="tour-page" data-art="pets">
+          <div class="tour-art" aria-hidden="true"></div>
+          <div class="tour-text">
+            <p class="tour-step">Step 5 of 5</p>
+            <h3>Adopt pets that help</h3>
+            <p>Pets live in your garden and give coin boosts, like extra coins in the morning. Adopt them in <strong>Pets</strong> and bring up to 3 along. They level up as you focus together.</p>
+            <div class="tour-perm" id="tour-perm">
+              <p id="perm-text">One last thing: to show a cute "this can wait" page instead of Chrome's plain error page, Focus Garden needs access to <strong>only the sites on your block list</strong>. It never reads or changes any other site.</p>
+              <button type="button" class="btn btn-gold" id="grant">Allow for my block list</button>
+            </div>
+          </div>
+        </li>
+      </ol>
+      <div class="tour-nav">
+        <button type="button" class="btn btn-ghost" id="tour-back">Back</button>
+        <div class="tour-dots" id="tour-dots" role="group" aria-label="Guide steps"></div>
+        <button type="button" class="btn btn-primary" id="tour-next">Next</button>
       </div>
+      <p class="small muted tour-tip">Tip: pin Focus Garden with the puzzle-piece icon in Chrome's toolbar so it's one click away. Open this guide again any time with the <strong>?</strong> button.</p>
     </div>
   </dialog>
 

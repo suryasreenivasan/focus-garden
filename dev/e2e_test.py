@@ -64,6 +64,25 @@ try:
     urls = [t["url"] for t in c.send("Target.getTargets")["targetInfos"] if t["type"] == "page"]
     check(any(u.endswith("garden.html#welcome") for u in urls), "welcome page opened on install")
 
+    # the how-it-works guide on that page
+    welcome = next(t["targetId"] for t in c.send("Target.getTargets")["targetInfos"] if t["type"] == "page" and t["url"].endswith("garden.html#welcome"))
+    ws_ = c.send("Target.attachToTarget", {"targetId": welcome, "flatten": True})["sessionId"]
+    c.send("Runtime.enable", {}, ws_)
+    tour = c.eval(ws_, """(async () => { for (let i = 0; i < 40 && !document.getElementById('welcome').open; i++) await new Promise(r => setTimeout(r, 100));
+      const vis = () => [...document.querySelectorAll('.tour-page')].findIndex(p => !p.hidden);
+      const out = {open: document.getElementById('welcome').open, first: vis(), title: document.getElementById('welcome-title').textContent};
+      const next = document.getElementById('tour-next');
+      for (let i = 0; i < 4; i++) next.click();
+      out.last = vis(); out.button = next.textContent; out.perm = !document.getElementById('tour-perm').hidden;
+      next.click(); out.closed = !document.getElementById('welcome').open;
+      await new Promise(r => setTimeout(r, 300));
+      out.dismissed = (await chrome.storage.local.get('welcomeDismissed')).welcomeDismissed;
+      return out; })()""")
+    check(tour["open"] and tour["first"] == 0 and tour["title"] == "How Focus Garden works", f"install opens the how-it-works guide at step 1 ({tour})")
+    check(tour["last"] == 4 and tour["button"] == "Start growing", "Next walks through 5 steps and ends with Start growing")
+    check(tour["perm"] == (mode != "granted"), f"the last step offers the block-list permission only when it's missing ({tour['perm']})")
+    check(tour["closed"] and tour["dismissed"] is True, "Start growing closes the guide and it won't pop up again")
+
     ext_sessions = {sw_session}  # only our own pages count for the console-error check
 
     def open_page(url, w=1280, h=860, dark=False):
@@ -130,6 +149,14 @@ try:
     check(c.eval(pop, "document.getElementById('open-settings').getAttribute('aria-label')") == "Settings", "popup header has a settings gear")
     check(c.eval(pop, "document.body.dataset.sky") in ("dawn", "day", "dusk", "night"), "popup follows the sky (dawn, day, dusk or night)")
     check(c.eval(pop, "document.getElementById('buddy').hidden"), "no pet buddy before you adopt a pet")
+    # first-time intro in the popup
+    check(c.eval(pop, "!document.getElementById('intro').hidden"), "a new garden's popup explains how it works")
+    check(c.eval(pop, "document.getElementById('open-help').getAttribute('aria-label')") == "How it works", "popup header has a ? button")
+    shot(pop, "popup-intro.png")
+    c.eval(pop, "document.getElementById('intro-ok').click()")
+    time.sleep(0.4)
+    check(c.eval(pop, "document.getElementById('intro').hidden"), "Got it hides the intro")
+    check(c.eval(pop, "chrome.storage.local.get('introSeen').then(d => d.introSeen)") is True, "the intro remembers it was seen")
 
     # --- game rules (lib/game.js), checked with fixed random numbers
     rules_js = """(async () => {
@@ -240,8 +267,9 @@ try:
         c.send("Page.navigate", {"url": "https://m.reddit.com/r/test"}, tab); time.sleep(2)
         check(c.eval(tab, "location.href").startswith(base + "blocked.html"), "subdomain m.reddit.com blocked too")
         c.eval(tab, "location.href = " + json.dumps("https://notyoutube.com/") + "; 1"); time.sleep(2)
-        check(not c.eval(tab, "location.href").startswith(base), "notyoutube.com is NOT blocked (exact domain match)")
+        wait_ready(tab)
         here = c.eval(tab, "location.href")
+        check(not here.startswith(base), "notyoutube.com is NOT blocked (exact domain match)")
         if here.startswith("https://"):
             c.eval(tab, "location.href = 'https://www.tiktok.com/@x'; 1"); time.sleep(2.5)
             check(c.eval(tab, "location.href").startswith(base + "blocked.html"), "link from a normal website to a blocked site is redirected")
@@ -268,7 +296,10 @@ try:
     shot(pop, "popup-wilted.png")
     if mode == "granted":
         time.sleep(0.8)
-        txt = c.eval(tab, "location.href")
+        try:
+            txt = c.eval(tab, "location.href")
+        except RuntimeError:
+            pass  # that tab may still be loading an outside site (rate limits, no network)
 
     # --- complete a short session (1 minute) and let the alarm fire
     c.eval(pop, "document.getElementById('result-secondary').click()")  # done for now
@@ -411,7 +442,8 @@ try:
           for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i / 8) * 3000, true);
           const dt = new DataTransfer(); dt.items.add(new File([buf], 'Study playlist.wav', {type: 'audio/wav'}));
           const input = document.getElementById('m-files'); input.files = dt.files; input.dispatchEvent(new Event('change'));
-          await new Promise(r => setTimeout(r, 800));
+          // saving to IndexedDB can take a moment on a busy machine
+          for (let i = 0; i < 50 && !document.getElementById('track-list').innerText.includes('Study'); i++) await new Promise(r => setTimeout(r, 100));
           return document.getElementById('track-list').innerText;
         })()"""
         check("Study playlist" in q(wav), "adding a music file lists it")

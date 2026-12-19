@@ -407,6 +407,7 @@ function render() {
   if (name === 'running') renderRunning(changed);
   else if (name === 'result') renderResult(changed);
   else renderIdle(changed);
+  renderIntro();
   renderHeader();
   renderFooter();
   renderBuddy();
@@ -516,9 +517,28 @@ function renderBuddy() {
 }
 $('buddy').addEventListener('click', () => openPage('garden.html#pets'));
 $('open-settings').addEventListener('click', () => openPage('garden.html#settings'));
+$('open-help').addEventListener('click', () => openPage('garden.html#welcome'));
+
+// ---------- first-time intro ----------
+
+let introSeen = true;
+function renderIntro() {
+  // Only for brand-new gardens: once you've planted anything, you know how it works.
+  $('intro').hidden = introSeen || state.history.length > 0;
+}
+$('intro-ok').addEventListener('click', () => {
+  introSeen = true;
+  chrome.storage.local.set({ introSeen: true });
+  renderIntro();
+});
+$('intro-tour').addEventListener('click', () => {
+  chrome.storage.local.set({ introSeen: true });
+  openPage('garden.html#welcome');
+});
 
 async function refresh() {
   state = await loadAll();
+  introSeen = !!(await chrome.storage.local.get('introSeen')).introSeen;
   render();
 }
 
