@@ -569,7 +569,8 @@ input[type='text'], input[type='number'] {
 .site-list { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; }
 .site-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 2px dashed var(--line); }
 .site-list li:last-child { border-bottom: 0; }
-.site-name { font-weight: 800; display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.site-name { font-weight: 800; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.site-list li > .row { flex: none; display: flex; flex-wrap: nowrap; gap: 6px; }
 .badge { font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--sky-soft); color: var(--sky); white-space: nowrap; }
 .site-list .btn { min-height: 34px; padding: 0.3em 0.8em; font-size: 0.82rem; }
 .timer-form { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
@@ -593,6 +594,7 @@ input[type='text'], input[type='number'] {
 .tour-text .tour-step { font: 900 0.8rem/1 var(--font-game); letter-spacing: 0.06em; text-transform: uppercase; color: #c98a12; margin-bottom: 4px; }
 .tour-perm { margin-top: 12px; padding: 12px 14px; border: 2.5px dashed #e0b860; border-radius: 14px; background: #fff3d6; }
 .tour-perm p { font-size: 0.92rem; }
+.tour-text .tour-perm-title { color: var(--ink); margin-bottom: 4px; }
 .tour-perm[hidden] { display: none; }
 @media (prefers-color-scheme: dark) { .tour-perm { background: rgba(255, 220, 130, 0.08); border-color: #8a6a2a; } .tour-dots .tour-dot:not([aria-current='step']) { background: #3d3046; border-color: rgba(255, 255, 255, 0.6); } }
 

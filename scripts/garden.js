@@ -466,7 +466,7 @@ $('grant').addEventListener('click', async () => {
   const ok = await chrome.permissions.request({ origins: state.settings.blocklist.flatMap(originsFor) });
   if (ok) {
     $('welcome').close();
-    toast('<span>All set! Blocked sites will show your plant instead of an error page.</span>');
+    toast('<span>Permission given! Blocked websites will now show your plant and timer.</span>');
   }
   refresh();
 });
@@ -774,9 +774,9 @@ function renderSites() {
   $('site-list').innerHTML = list.length
     ? list.map((d) => {
         const friendly = granted.has(d);
-        const badge = friendly ? '' : `<span class="badge" title="Without access to this site, Chrome shows its own 'blocked' error page instead of your plant.">basic block</span>`;
+        const badge = friendly ? '' : `<span class="badge" title="Still blocked, but without permission for this site Chrome shows its own error page instead of your plant.">needs permission</span>`;
         return `<li><span class="site-name">${esc(d)} ${badge}</span>
-          <span class="row">${friendly ? '' : `<button type="button" class="btn btn-ghost" data-allow="${esc(d)}">Allow cute page</button>`}
+          <span class="row">${friendly ? '' : `<button type="button" class="btn btn-gold" data-allow="${esc(d)}" title="Give Focus Garden permission for ${esc(d)}, so it shows your plant and timer there instead of Chrome's error page">Give permission</button>`}
           <button type="button" class="btn btn-secondary" data-remove="${esc(d)}" ${focusing ? 'disabled' : ''} aria-label="Remove ${esc(d)}">Remove</button></span></li>`;
       }).join('')
     : '<li class="muted">Nothing blocked. Add a site above.</li>';

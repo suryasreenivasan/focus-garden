@@ -81,7 +81,7 @@ Focus Garden isn't on the Chrome Web Store yet. You can load it straight from a 
 2. In Chrome, go to `chrome://extensions`.
 3. Turn on **Developer mode** (top-right switch).
 4. Click **Load unpacked** and choose the folder that contains `manifest.json`. After **Extract All** on Windows that's usually the *second* `focus-garden-main` folder, inside the first one. If Chrome says the manifest is missing, you picked the outer folder.
-5. A welcome tab opens with a short guide to how it works. On its last step, click **Allow for my block list** if you want the cute blocked page (see below).
+5. A welcome tab opens with a short guide to how it works. On its last step, click **Give permission to block websites** (see below for exactly what it asks for).
 6. Pin it: click the puzzle-piece icon in the toolbar, then the pin next to Focus Garden.
 
 Keep the folder where it is: Chrome loads Focus Garden from it, so deleting or moving it breaks the extension.
@@ -113,7 +113,7 @@ Focus Garden is a fully offline tool.
 | `declarativeNetRequest` | Pauses the sites on your list during focus sessions. |
 | `notifications` | Tells you when a session or break is over. |
 | `offscreen` | Plays focus sounds from a hidden page, so they keep going after the popup closes. Shows no warning on install. |
-| *Optional:* access to **only the sites on your block list** | Lets Chrome send you to the cute "this site is napping" page instead of its plain error page. It is requested site by site when you add it, and given back when you remove the site. If you say no, those sites are still blocked, just with Chrome's default page. |
+| *Optional:* access to **only the sites on your block list** | This is the "permission to block websites" the welcome guide asks for. It lets Focus Garden show your plant and timer on a blocked site instead of Chrome's plain error page. It is requested site by site when you add it, and given back when you remove the site. If you say no, those sites are still blocked, just with Chrome's default page. |
 
 ## How it works
 

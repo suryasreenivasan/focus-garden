@@ -73,7 +73,7 @@ try:
       const out = {open: document.getElementById('welcome').open, first: vis(), title: document.getElementById('welcome-title').textContent};
       const next = document.getElementById('tour-next');
       for (let i = 0; i < 4; i++) next.click();
-      out.last = vis(); out.button = next.textContent; out.perm = !document.getElementById('tour-perm').hidden;
+      out.last = vis(); out.button = next.textContent; out.perm = !document.getElementById('tour-perm').hidden; out.permBtn = document.getElementById('grant').textContent;
       next.click(); out.closed = !document.getElementById('welcome').open;
       await new Promise(r => setTimeout(r, 300));
       out.dismissed = (await chrome.storage.local.get('welcomeDismissed')).welcomeDismissed;
@@ -81,6 +81,7 @@ try:
     check(tour["open"] and tour["first"] == 0 and tour["title"] == "How Focus Garden works", f"install opens the how-it-works guide at step 1 ({tour})")
     check(tour["last"] == 4 and tour["button"] == "Start growing", "Next walks through 5 steps and ends with Start growing")
     check(tour["perm"] == (mode != "granted"), f"the last step offers the block-list permission only when it's missing ({tour['perm']})")
+    check(tour["permBtn"] == "Give permission to block websites", f"the permission button says what it's for ({tour['permBtn']})")
     check(tour["closed"] and tour["dismissed"] is True, "Start growing closes the guide and it won't pop up again")
 
     ext_sessions = {sw_session}  # only our own pages count for the console-error check
