@@ -35,13 +35,18 @@ New here? The first time you open Focus Garden, a short 5-step guide walks you t
 
 ## Features
 
+What's new in each version: see the [changelog](CHANGELOG.md).
+
 - **7 plants to collect:** daisy, tulip, sunflower, cactus, fern, strawberry and a cherry blossom tree. Every plant is drawn in code from a random seed, so no two look exactly the same.
 - **8 pots** with little faces, from terracotta to polka dot and golden. Buy them in the shop.
 - **8 pets** to adopt (Mochi Bunny, Lil Frog, Cloud Puff, Wish Star and more). Each has a **boost**: Mochi Bunny adds coins to every bloom, Puffy Chick helps in the morning, Berry Cat in the evening, Lil Frog sometimes doubles your coins, and Bumble Bun and Wish Star make rare plants more likely. Equip up to 3 (slots open at levels 1, 3 and 5). Pets level up from the focus minutes they help with, which makes their boosts stronger. They wander your garden, and tapping one shows its boost. Boosts only change coins, never your timer or your block list.
 - **Rare plants:** any plant can bloom **Golden** (×2 coins) or **Rainbow** (×3), and plants that bloom at night can come out **Moonlit** (×1.5). Collect them in the sticker book.
 - **Your garden:** a full-screen garden in a cozy game style, with a sky that follows your clock: sunrise, a smiling sun by day, a sunset, then a sleepy moon, stars and fireflies at night. Plants grow day and night (you can also keep it always day or always night). Planter plots, butterflies, a level bar, your coins, and buttons for the shop, pets, stickers, journal, music and settings. Press **F** or the corner button for full screen. Garden **levels** go from *Seed Sitter* to *Master Botanist*.
+- **Zoom in on your plots:** tap a plant (or press **Z**) and the camera flies into its plot, with a name card for every plant: what it is, how long you focused, when it bloomed and whether it's rare. Arrows move between plots. Tap a plant and it wiggles, sends up hearts and says hi.
+- **A garden that feels alive:** birds fly over, petals drift by, a ladybug crawls along the grass, shooting stars cross the night sky, and your pets show little emotes. Between sessions, tap the **dewdrops** that appear on your plants for a bonus coin (up to 5 a day; never during focus).
+- **Garden sounds:** a breeze and birdsong by day, crickets and an owl at night, while the garden tab is open and in front. Toggle them with the speaker button or **S**. They pause while your focus music plays.
 - **Calming focus sounds:** soft rain, ocean waves, forest birds, a music box, a campfire and a cozy hum, all generated live in your browser (no audio files, no streaming). Play and pause from the popup, set the volume, and have them start automatically with each focus session.
-- **Your tabs are safe:** when focus time ends (or you give up), every napping tab goes straight back to the page it was on, with no clicking needed. To uninstall, use **Settings → Restore tabs & remove safely**, which brings napping tabs back before Chrome removes the extension.
+- **Your tabs are safe:** when focus time ends (or you give up), every napping tab goes straight back to the page it was on, with no clicking needed. During a session, only the tab you're looking at naps; other tabs on blocked sites nap when you switch to them. **Back to studying** on the napping page takes you back to the tab you came from. To uninstall, use **Settings → Removing Focus Garden**: step 1 brings napping tabs back and waits until they're all back, step 2 removes the extension.
 - **Your own music:** add songs from your computer for a shuffled "My music" playlist (stored only in your browser), or allow a music site like `music.youtube.com` to keep working during focus even though YouTube naps.
 - **Sticker book** of every kind you've grown, plus a **focus journal** with streaks, total focus time, a 14-day chart and every day's plants.
 - **Focus timer basics:** Pomodoro presets or custom lengths, a long break every few sessions, minutes left on the toolbar badge, and a notification when a session or break ends.
@@ -49,6 +54,8 @@ New here? The first time you open Focus Garden, a short 5-step guide walks you t
 - **Private by design:** no accounts, no analytics, no network requests. See [Privacy](#privacy).
 
 <p align="center"><img src="docs/screenshots/garden.png" width="820" alt="Garden page: a full-screen sunny garden with plots of smiling potted plants, pets on the grass, a level bar, coins, a settings gear, a full-screen button, menu buttons and a big Plant button"></p>
+
+<p align="center"><img src="docs/screenshots/zoom.png" width="820" alt="Zoomed in on plot 1: six big potted plants in a row, each with a wooden name card showing its kind, minutes of focus and date, a plant saying 'I grew in 25 minutes of focus', and pets sitting by the planter"></p>
 
 | The garden at night | Pets | Shop |
 | --- | --- | --- |
@@ -92,7 +99,7 @@ It also works in Microsoft Edge (`edge://extensions`, same steps) and other Chro
 
 ## Uninstalling
 
-Use **Settings → Restore tabs & remove safely…** in Focus Garden. It brings back every tab that is napping, then shows Chrome's normal "Remove extension?" prompt (cancel it and blocking simply switches back on).
+Use **Settings → Removing Focus Garden**. Press **1. Bring back napping tabs**: it wakes every napping tab and waits until each one is really back on its page (that takes a few seconds). Then press **2. Remove Focus Garden** to get Chrome's normal "Remove extension?" prompt. Cancel it (or press **Keep it**) and blocking simply switches back on.
 
 If you remove Focus Garden from `chrome://extensions` in the middle of a focus session, Chrome closes the tabs that were napping, because they were showing one of the extension's pages. Chrome doesn't let extensions show a warning there, which is why the safe button exists. Between sessions nothing is napping, so removing it any way is fine.
 
@@ -101,8 +108,8 @@ If you remove Focus Garden from `chrome://extensions` in the middle of a focus s
 Focus Garden is a fully offline tool.
 
 - **All data stays in your browser** in `chrome.storage.local`: your settings, block list, session history, coins, unlocked seeds and pots, and your pets. Music files you add are kept in the extension's own IndexedDB storage and never uploaded. You can download it as JSON or delete it from the Settings section at any time. Uninstalling the extension removes it.
-- **No network requests.** No servers, accounts, analytics, ads, remote fonts or remote code. The calming sounds are synthesized on your computer with the Web Audio API.
-- **It never reads your pages or browsing history.** Blocking uses Chrome's `declarativeNetRequest` rules, so Chrome does the matching itself and the extension never sees which pages you visit. It only touches tabs twice: when a session starts it reloads tabs already open on a blocked site (it can only see those sites, if you allowed them) so the block applies straight away, and when the session ends it sends its own napping pages back to the address they came from.
+- **No network requests.** No servers, accounts, analytics, ads, remote fonts or remote code. The calming sounds and garden sounds are synthesized on your computer with the Web Audio API.
+- **It never reads your pages or browsing history.** Blocking uses Chrome's `declarativeNetRequest` rules, so Chrome does the matching itself and the extension never sees which pages you visit. It only touches tabs twice: during a focus session, when you switch to a tab that's already open on a blocked site, it reloads that one tab so it naps (it can only see the addresses of sites you allowed; other tabs are left alone), and when the session ends it sends its own napping pages back to the address they came from. To make **Back to studying** work, it remembers which tab you had open before, only as Chrome's tab number (never its address), and forgets it when the browser closes.
 
 ### Permissions, and why
 

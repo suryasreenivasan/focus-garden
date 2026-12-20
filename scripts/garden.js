@@ -6,8 +6,10 @@ import { coinSVG, esc } from '../lib/ui.js';
 import { SQUISHIES, squishySVG, squishyById } from '../lib/squishies.js';
 import { SOUNDS, soundIcon, MUSIC_SITE_SUGGESTIONS } from '../lib/sounds.js';
 import { listTracks, addTrack, removeTrack } from '../lib/tracks.js';
+import { createAmbience } from '../lib/ambience.js';
 import {
   PLOT_SIZE, MAX_PLOTS, plotsFor, plotLevel, PET_SLOT_LEVELS, petLevel, PET_BOOSTS, boostText, VARIANTS, skyPhase, skyArc,
+  DEW_PER_DAY, dewLeft,
 } from '../lib/game.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +26,12 @@ let seenIds = null; // plants already shown, so only new ones pop in
 let routed = false;
 const openedAt = Date.now();
 let celebrated = 0; // the lastResult already celebrated with a toast
+let plotEntries = []; // what's in each open plot, for the close-up view
+let openPlots = 1;
+let zoomPlot = null; // the plot shown up close, or null for the whole garden
+let dewOn = new Set(); // plants wearing a dewdrop right now
+let dewToday = 0; // dewdrops you can still collect today
+let soundOn = true; // garden sounds, saved as gardenSound
 
 // ---------- little drawings ----------
 
@@ -44,8 +52,11 @@ const SKY_TEXT = {
 
 async function refresh() {
   state = await loadAll();
-  const { welcomeDismissed } = await chrome.storage.local.get('welcomeDismissed');
+  const { welcomeDismissed, dew, gardenSound } = await chrome.storage.local.get(['welcomeDismissed', 'dew', 'gardenSound']);
+  soundOn = gardenSound !== false; // on unless you turned it off
   state.welcomeDismissed = !!welcomeDismissed;
+  dewToday = dewLeft(dew, dayKey(Date.now()));
+  if (state.session?.kind === 'focus' || !dewToday) dewOn.clear();
   granted = new Set();
   for (const d of state.settings.blocklist) {
     if (await chrome.permissions.contains({ origins: originsFor(d) })) granted.add(d);
@@ -62,6 +73,7 @@ function render() {
   renderHud(stats);
   renderSky();
   renderPlots(stats);
+  renderCloseup();
   renderPets();
   renderAction();
   renderShop();
@@ -73,6 +85,7 @@ function render() {
   renderSkySetting();
   renderMusic();
   renderWelcome();
+  renderSound();
   celebrate();
 }
 
@@ -168,6 +181,7 @@ function renderSky() {
   [['#ffb3c7', 22, 40, 0], ['#c9b3f2', 64, 34, -5], ['#ffe27a', 40, 50, -9]].forEach(([c, x, y, delay]) => {
     amb += `<span class="fly" style="left:${x}%;top:${y}%;animation-delay:${delay}s">${fly(c)}</span>`;
   });
+  for (let i = 0; i < 7; i++) amb += `<span class="petal" style="left:${8 + ((i * 41) % 84)}%;animation-delay:${-(i * 2.3)}s;animation-duration:${14 + (i % 3) * 3}s"></span>`;
   for (let i = 0; i < 18; i++) amb += `<span class="firefly" style="left:${(i * 37 + 9) % 95}%;top:${30 + ((i * 23) % 60)}%;animation-delay:${-(i * 0.7)}s"></span>`;
   $('ambient').innerHTML = amb;
 })();
@@ -187,7 +201,7 @@ function renderPlots(stats) {
   const slots = shown.map((h) => {
     const name = plantName(h);
     const isNew = !firstRender && !seenIds.has(h.id);
-    return `<li class="slot${isNew ? ' new' : ''}${h.variant ? ' rare' : ''}">
+    return `<li class="slot${isNew ? ' new' : ''}${h.variant ? ' rare' : ''}" data-id="${esc(h.id)}">${dewOn.has(h.id) ? dewHTML(h.id) : ''}
       <span class="plant-tip" aria-hidden="true">${esc(name)} · ${h.minutes} min · ${esc(when(h.endedAt))}</span>
       <button type="button" aria-label="${esc(`${name}, ${h.minutes} minutes, ${when(h.endedAt)}`)}">${plantSVG({ species: h.species, seed: h.seed, pot: h.pot || legacyPot(h.seed), variant: h.variant })}</button>
     </li>`;
@@ -197,6 +211,11 @@ function renderPlots(stats) {
       <button type="button" aria-label="Your ${esc(speciesName(growing.species).toLowerCase())}, growing right now">${growingSVG()}</button></li>`);
   }
   const filled = slots.length;
+  const entries = shown.map((h) => ({ kind: 'plant', h }));
+  if (growing) entries.push({ kind: 'growing' });
+  for (let i = filled; i < capacity; i++) entries.push({ kind: i === filled && !growing ? 'next' : 'empty' });
+  plotEntries = Array.from({ length: open }, (_, i) => entries.slice(i * PLOT_SIZE, (i + 1) * PLOT_SIZE));
+  openPlots = open;
   // Empty spots. The first one shows where your next plant will grow.
   for (let i = filled; i < capacity; i++) {
     slots.push(i === filled && !growing
@@ -211,13 +230,13 @@ function renderPlots(stats) {
       const need = plotLevel(i + 1);
       const next = i === open;
       return `<div class="plot locked${next ? ' next-up' : ''}" data-plot="${i + 1}">
-        <div class="lock-sign">${LOCK_ICON}<strong>Level ${need}</strong><span>${next ? `${plural(lvl.toNext, 'more plant')}` : 'New plot'}</span></div>
+        <div class="lock-sign" data-locked="${need}">${LOCK_ICON}<strong>Level ${need}</strong><span>${next ? `${plural(lvl.toNext, 'more plant')}` : 'New plot'}</span></div>
         <div class="planter"></div></div>`;
     }
     const n = clamp(filled - i * PLOT_SIZE, 0, PLOT_SIZE);
     return `<div class="plot" data-plot="${i + 1}">
       <ul class="slots" aria-label="Plot ${i + 1}">${slots.slice(i * PLOT_SIZE, (i + 1) * PLOT_SIZE).join('')}</ul>
-      <div class="planter"><span class="plot-tag">Plot ${i + 1} · ${n}/${PLOT_SIZE}</span></div></div>`;
+      <div class="planter"><button type="button" class="plot-tag" data-zoom="${i + 1}" title="Zoom in on plot ${i + 1}" aria-label="Zoom in on plot ${i + 1} (${n} of ${PLOT_SIZE} plants)">${MAG_ICON}Plot ${i + 1} · ${n}/${PLOT_SIZE}</button></div></div>`;
   };
   let html = '';
   for (let row = 2; row >= 0; row--) html += `<div class="plot-row" data-depth="${row}">${plot(row * 2)}${plot(row * 2 + 1)}</div>`;
@@ -240,14 +259,293 @@ function growingSVG() {
 }
 
 $('bed').addEventListener('click', (e) => {
+  const lock = e.target.closest('[data-locked]');
+  if (lock) {
+    toast(`<span>This plot opens at <strong>level ${lock.dataset.locked}</strong>. Keep growing plants to level up!</span>`);
+    return;
+  }
   const btn = e.target.closest('button');
   if (!btn) return;
   if (btn.matches('[data-plant-here]')) {
     plantNow();
     return;
   }
-  btn.animate?.([{ transform: 'translateY(0)' }, { transform: 'translateY(-14px) rotate(4deg)' }, { transform: 'translateY(0)' }], { duration: 420, easing: 'cubic-bezier(.3,1.6,.6,1)' });
+  if (btn.dataset.zoom) {
+    zoomTo(Number(btn.dataset.zoom));
+    return;
+  }
+  // Tapping a plant zooms in on its plot, and the plant says hi.
+  const plot = btn.closest('.plot');
+  if (plot) zoomTo(Number(plot.dataset.plot), btn.closest('.slot')?.dataset.id || 'growing');
 });
+
+// ---------- close-up: zoom in on one plot ----------
+
+const MAG_ICON = '<svg class="mag" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="13.5" cy="13.5" r="8.5" fill="#fff" stroke="#3b2a22" stroke-width="3.4"/><path d="M20 20l7 7" stroke="#3b2a22" stroke-width="3.8" stroke-linecap="round"/></svg>';
+
+function cuSlot(e, i) {
+  if (e.kind === 'plant') {
+    const { h } = e;
+    const name = plantName(h);
+    const rare = h.variant ? `<em class="cu-rare ${h.variant}">${esc(VARIANTS[h.variant].name)} · ×${VARIANTS[h.variant].mult} coins</em>` : '';
+    return `<li class="cu-slot${h.variant ? ' rare' : ''}" data-id="${esc(h.id)}" style="--i:${i}">${dewOn.has(h.id) ? dewHTML(h.id) : ''}
+      <button type="button" class="cu-plant" aria-label="${esc(`${name}: ${h.minutes} minutes of focus on ${when(h.endedAt)}. Say hi`)}">${plantSVG({ species: h.species, seed: h.seed, pot: h.pot || legacyPot(h.seed), variant: h.variant })}</button>
+      <div class="cu-card"><strong>${esc(name)}</strong><span>${h.minutes} min focus · ${esc(when(h.endedAt))}</span>${rare}</div></li>`;
+  }
+  if (e.kind === 'growing') {
+    const left = Math.max(1, Math.ceil((state.session.endsAt - Date.now()) / 60000));
+    return `<li class="cu-slot growing" data-id="growing" style="--i:${i}">
+      <button type="button" class="cu-plant" aria-label="Your ${esc(speciesName(state.session.species).toLowerCase())}, growing right now">${growingSVG()}</button>
+      <div class="cu-card"><strong>Growing now</strong><span>${plural(left, 'minute')} to go</span></div></li>`;
+  }
+  if (e.kind === 'next') {
+    return `<li class="cu-slot next" style="--i:${i}">
+      <button type="button" class="cu-plant" data-plant-here aria-label="Empty spot: plant here now">${plantSVG({ species: 'none', seed: 4, pot: state.choice.pot, growth: 0, state: 'idle' })}</button>
+      <div class="cu-card"><strong>Next spot</strong><span>Your next plant grows here</span></div></li>`;
+  }
+  return `<li class="cu-slot empty" style="--i:${i}"><span class="mound" aria-hidden="true"></span><div class="cu-card"><strong>Empty</strong><span>Waiting for a plant</span></div></li>`;
+}
+
+function renderCloseup() {
+  if (zoomPlot === null) return;
+  zoomPlot = clamp(zoomPlot, 1, openPlots);
+  const list = plotEntries[zoomPlot - 1] || [];
+  const n = list.filter((e) => e.kind === 'plant' || e.kind === 'growing').length;
+  $('cu-title').textContent = `Plot ${zoomPlot}`;
+  $('cu-count').textContent = `${n}/${PLOT_SIZE} plants`;
+  $('cu-plants').innerHTML = list.map(cuSlot).join('');
+  $('cu-prev').hidden = $('cu-next').hidden = openPlots < 2;
+  const pets = state.pets.equipped;
+  $('cu-pets').innerHTML = pets.map((id, i) => `<span class="cu-pet" data-pet="${esc(id)}" style="--n:${i}">${squishySVG(id)}</span>`).join('');
+}
+
+function plotRect(n) {
+  return document.querySelector(`#bed .plot[data-plot="${n}"]`)?.getBoundingClientRect();
+}
+
+/** Fly the close-up between a plot in the garden and the middle of the screen, like a camera. */
+function flyStage(n, reverse) {
+  const src = plotRect(n);
+  const stage = $('cu-stage');
+  if (!src || reducedMotion.matches) return Promise.resolve();
+  const dst = stage.getBoundingClientRect();
+  const s = src.width / dst.width;
+  const dx = src.x + src.width / 2 - (dst.x + dst.width / 2);
+  const dy = src.y + src.height / 2 - (dst.y + dst.height / 2);
+  const frames = [{ transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 0.3 }, { transform: 'none', opacity: 1 }];
+  const anim = stage.animate(reverse ? frames.reverse() : frames, { duration: reverse ? 320 : 460, easing: reverse ? 'ease-in' : 'cubic-bezier(.2,.9,.25,1.08)' });
+  return anim.finished.catch(() => {});
+}
+
+async function zoomTo(n, spotId) {
+  const first = zoomPlot === null;
+  zoomPlot = n;
+  renderCloseup();
+  $('closeup').hidden = false;
+  $('garden').classList.add('zoomed');
+  if (location.hash !== `#plot-${zoomPlot}`) history.replaceState(null, '', `#plot-${zoomPlot}`);
+  if (first) {
+    $('cu-out').focus({ preventScroll: true });
+    await flyStage(zoomPlot);
+  }
+  if (spotId) {
+    const li = $('cu-plants').querySelector(`[data-id="${CSS.escape(spotId)}"]`);
+    if (li) {
+      li.querySelector('.cu-plant')?.focus({ preventScroll: true });
+      sayHi(li);
+    }
+  }
+}
+
+async function zoomOut() {
+  if (zoomPlot === null) return;
+  const n = zoomPlot;
+  $('garden').classList.remove('zoomed');
+  await flyStage(n, true);
+  zoomPlot = null;
+  $('closeup').hidden = true;
+  if (location.hash.startsWith('#plot-')) history.replaceState(null, '', location.pathname);
+  document.querySelector(`#bed .plot[data-plot="${n}"] .plot-tag`)?.focus({ preventScroll: true });
+}
+
+function stepPlot(d) {
+  if (zoomPlot === null || openPlots < 2) return;
+  zoomPlot = ((zoomPlot - 1 + d + openPlots) % openPlots) + 1;
+  renderCloseup();
+  history.replaceState(null, '', `#plot-${zoomPlot}`);
+  if (!reducedMotion.matches) $('cu-plants').animate([{ opacity: 0, transform: `translateX(${d * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+}
+
+/** The newest plant's plot: where the "zoom in" button and the Z key take you. */
+const newestPlot = () => Math.max(1, Math.min(openPlots, plotEntries.findIndex((p) => p.some((e) => e.kind === 'next' || e.kind === 'empty')) + 1 || openPlots));
+
+$('zoom-in').addEventListener('click', () => (zoomPlot === null ? zoomTo(newestPlot()) : zoomOut()));
+$('cu-out').addEventListener('click', zoomOut);
+$('cu-prev').addEventListener('click', () => stepPlot(-1));
+$('cu-next').addEventListener('click', () => stepPlot(1));
+$('cu-plants').addEventListener('click', (e) => {
+  const btn = e.target.closest('.cu-plant');
+  if (!btn) return;
+  if (btn.matches('[data-plant-here]')) plantNow();
+  else sayHi(btn.closest('.cu-slot'));
+});
+
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+  if (e.key === 'z' || e.key === 'Z') {
+    e.preventDefault();
+    if (zoomPlot === null) zoomTo(newestPlot());
+    else zoomOut();
+  } else if (zoomPlot !== null && e.key === 'Escape') {
+    e.preventDefault();
+    zoomOut();
+  } else if (zoomPlot !== null && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    stepPlot(e.key === 'ArrowLeft' ? -1 : 1);
+  }
+});
+
+// Scroll up over a plot to zoom in, scroll down to zoom back out.
+let wheelAt = 0;
+addEventListener('wheel', (e) => {
+  if (e.ctrlKey || document.querySelector('dialog[open]') || Date.now() - wheelAt < 700) return;
+  if (zoomPlot === null && e.deltaY < 0) {
+    const plot = e.target.closest?.('#bed .plot:not(.locked)');
+    if (!plot) return;
+    wheelAt = Date.now();
+    zoomTo(Number(plot.dataset.plot));
+  } else if (zoomPlot !== null && e.deltaY > 0 && e.target.closest?.('#closeup')) {
+    wheelAt = Date.now();
+    zoomOut();
+  }
+}, { passive: true });
+
+// ---------- plants that say hi ----------
+
+const CHATTER = {
+  daisy: ['He loves me… he loves me lots!', 'I count my petals while you work.'],
+  tulip: ['Tulips together!', 'I stood up straight the whole time.'],
+  sunflower: ['I followed your focus like the sun.', 'Bright idea: one more session?'],
+  cactus: ['Low water, high focus.', 'Sharp work today.'],
+  fern: ['Fern-tastic focus!', 'I unrolled one leaf a minute.'],
+  strawberry: ['Berry good session!', 'Sweet work.'],
+  blossom: ['Petals for your patience.', 'I only bloom when you focus.'],
+};
+const RARE_CHATTER = { golden: 'I feel like a million coins!', rainbow: 'Did you see my colors?!', moonlit: 'I bloomed under the moon.' };
+
+function lineFor(id) {
+  if (id === 'growing') return ['Shh… I\'m growing!', 'Keep going, I\'m almost there!', 'Every minute makes me taller.'][Math.floor(Math.random() * 3)];
+  const h = state.history.find((x) => x.id === id);
+  if (!h) return 'Hi!';
+  const lines = [...(CHATTER[h.species] || []), `I grew in ${h.minutes} minutes of focus.`, 'Thanks for focusing with me!', `We met on ${when(h.endedAt)}.`];
+  if (h.variant) lines.push(RARE_CHATTER[h.variant], RARE_CHATTER[h.variant]);
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+
+/** A plant wiggles, sends up little hearts and says something. */
+function sayHi(li) {
+  if (!li?.dataset.id) return;
+  const plant = li.querySelector('.plant');
+  plant?.classList.remove('tickled');
+  void plant?.offsetWidth;
+  plant?.classList.add('tickled');
+  li.querySelector('.say')?.remove();
+  const say = document.createElement('span');
+  say.className = 'say';
+  say.setAttribute('role', 'status');
+  say.textContent = lineFor(li.dataset.id);
+  li.appendChild(say);
+  setTimeout(() => say.remove(), 3200);
+  ambience.chime();
+  if (reducedMotion.matches) return;
+  for (let k = 0; k < 4; k++) {
+    const heart = document.createElement('span');
+    heart.className = 'heart';
+    heart.setAttribute('aria-hidden', 'true');
+    heart.style.setProperty('--x', `${(Math.random() - 0.5) * 70}px`);
+    heart.style.animationDelay = `${k * 0.12}s`;
+    heart.innerHTML = '<svg viewBox="0 0 20 18"><path d="M10 17 C2 11 0 7 2.5 3.8 C4.8 1 8.4 1.8 10 4.6 C11.6 1.8 15.2 1 17.5 3.8 C20 7 18 11 10 17Z" fill="#ff8fb0" stroke="#3b2a22" stroke-width="1.6"/></svg>';
+    heart.addEventListener('animationend', () => heart.remove());
+    li.appendChild(heart);
+  }
+}
+
+// ---------- dewdrops: a little bonus between sessions ----------
+
+const dewHTML = (id) => `<button type="button" class="dew" data-dew="${esc(id)}" aria-label="Dewdrop: collect 1 coin" title="A dewdrop! Tap it for 1 coin (up to ${DEW_PER_DAY} a day)"><svg viewBox="0 0 20 26" aria-hidden="true" focusable="false"><path d="M10 1.5 C10 1.5 2 11 2 16.5 a8 8 0 0 0 16 0 C18 11 10 1.5 10 1.5Z" fill="#c4ecff" stroke="#3b2a22" stroke-width="2" stroke-linejoin="round"/><ellipse cx="7" cy="15.5" rx="2" ry="3.2" fill="#fff" opacity="0.9"/></svg></button>`;
+
+function spawnDew() {
+  if (!state || state.session?.kind === 'focus' || document.hidden || dewOn.size >= Math.min(2, dewToday)) return;
+  const ids = [...document.querySelectorAll('#bed .slot[data-id]')].map((li) => li.dataset.id).filter((id) => !dewOn.has(id));
+  if (!ids.length) return;
+  const id = ids[Math.floor(Math.random() * ids.length)];
+  dewOn.add(id);
+  document.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach((li) => li.insertAdjacentHTML('afterbegin', dewHTML(id)));
+}
+
+document.addEventListener('click', async (e) => {
+  const drop = e.target.closest('.dew');
+  if (!drop) return;
+  e.stopPropagation();
+  if (drop.disabled) return;
+  const id = drop.dataset.dew;
+  document.querySelectorAll(`.dew[data-dew="${CSS.escape(id)}"]`).forEach((d) => { d.disabled = true; d.classList.add('popped'); });
+  dewOn.delete(id);
+  ambience.pop();
+  const res = await sendMessage({ type: 'collectDew' });
+  if (res?.ok) {
+    dewToday = res.result.left;
+    toast(`${coinSVG}<span><strong>+1 coin</strong> from a dewdrop · ${dewToday ? `${dewToday} more today` : 'that was the last one today'}</span>`);
+  } else {
+    toast(`<span>${esc(res?.error || 'That dewdrop dried up.')}</span>`, 'bad');
+  }
+  setTimeout(() => document.querySelectorAll(`.dew[data-dew="${CSS.escape(id)}"]`).forEach((d) => d.remove()), 400);
+}, true);
+
+// ---------- little visitors: birds by day, shooting stars at night, a ladybug ----------
+
+const BIRD = '<svg viewBox="0 0 44 30"><path class="wing" d="M20 13 C14 2 6 2 4 8 C10 8 14 11 20 15Z" fill="#9fd3ff" stroke="#3b2a22" stroke-width="2" stroke-linejoin="round"/><ellipse cx="24" cy="17" rx="13" ry="10" fill="#7cc4f5" stroke="#3b2a22" stroke-width="2.2"/><circle cx="31" cy="14" r="1.8" fill="#3b2a22"/><path d="M36.5 15.5 l5 1.6 -5 1.6Z" fill="#ffc94d" stroke="#3b2a22" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="29" cy="20" rx="2.6" ry="1.4" fill="#ff9fb8" opacity="0.8"/><path class="wing" d="M22 16 C18 8 10 8 9 13 C14 14 17 16 22 19Z" fill="#c4e6ff" stroke="#3b2a22" stroke-width="2" stroke-linejoin="round"/></svg>';
+const LADYBUG = '<svg viewBox="0 0 30 22"><circle cx="24" cy="12" r="5" fill="#3b2a22"/><ellipse cx="14" cy="12" rx="11" ry="9" fill="#ff6b5e" stroke="#3b2a22" stroke-width="2"/><path d="M14 3.2 V21" stroke="#3b2a22" stroke-width="1.8"/><circle cx="9" cy="9" r="2" fill="#3b2a22"/><circle cx="18" cy="15" r="2" fill="#3b2a22"/><circle cx="9.5" cy="15.5" r="1.6" fill="#3b2a22"/><circle cx="18.5" cy="8.5" r="1.6" fill="#3b2a22"/></svg>';
+
+function spawnVisitor() {
+  if (!state || reducedMotion.matches || document.hidden) return;
+  const sky = $('garden').dataset.sky;
+  const el = document.createElement('span');
+  const rtl = Math.random() < 0.5;
+  if (sky === 'night') {
+    el.className = 'shooting-star';
+    el.style.left = `${15 + Math.random() * 60}%`;
+    el.style.top = `${4 + Math.random() * 18}%`;
+  } else if (Math.random() < 0.72) {
+    el.className = `bird${rtl ? ' rtl' : ''}`;
+    el.innerHTML = BIRD;
+    el.style.top = `${9 + Math.random() * 20}%`;
+    el.style.animationDuration = `${9 + Math.random() * 5}s`;
+  } else {
+    el.className = `ladybug${rtl ? ' rtl' : ''}`;
+    el.innerHTML = LADYBUG;
+  }
+  el.setAttribute('aria-hidden', 'true');
+  el.addEventListener('animationend', (ev) => { if (ev.target === el) el.remove(); });
+  $('ambient').appendChild(el);
+}
+
+// Pets chat to themselves now and then.
+function petEmote() {
+  if (!state || reducedMotion.matches || document.hidden) return;
+  const nodes = [...document.querySelectorAll(zoomPlot === null ? '#pet-lane .pet' : '#cu-pets .cu-pet')];
+  const node = nodes[Math.floor(Math.random() * nodes.length)];
+  if (!node || node.querySelector('.bubble.show, .emote')) return;
+  const night = $('garden').dataset.sky === 'night';
+  const picks = night ? ['z z', '♥', '✧', '☾'] : ['♥', '♪', '✿', '!', '★', '♪ ♪'];
+  const emote = document.createElement('span');
+  emote.className = 'emote';
+  emote.setAttribute('aria-hidden', 'true');
+  emote.textContent = picks[Math.floor(Math.random() * picks.length)];
+  emote.addEventListener('animationend', () => emote.remove());
+  node.appendChild(emote);
+  squish(node);
+}
 
 // ---------- pets wandering the garden ----------
 
@@ -382,6 +680,7 @@ function route() {
   const hash = location.hash.slice(1);
   if (hash === 'remove') openPanel('settings', 'remove');
   else if (PANELS.includes(hash)) openPanel(hash);
+  else if (/^plot-\d$/.test(hash)) zoomTo(Number(hash.slice(5)));
 }
 addEventListener('hashchange', route);
 
@@ -999,17 +1298,88 @@ $('reset-dialog').addEventListener('close', async () => {
 
 // ---------- removing the extension safely ----------
 
+function uninstallStep(step) {
+  $('safe-uninstall').hidden = step === 2;
+  $('safe-uninstall').disabled = step === 'busy';
+  $('safe-uninstall').textContent = step === 'busy' ? 'Bringing tabs back…' : '1. Bring back napping tabs';
+  $('confirm-uninstall').hidden = step !== 2;
+  $('keep-installed').hidden = step !== 2;
+}
+
+let uninstallReset;
 $('safe-uninstall').addEventListener('click', async () => {
+  uninstallStep('busy');
+  $('uninstall-msg').textContent = 'Waking up napping tabs. This can take a few seconds…';
   const res = await sendMessage({ type: 'prepareUninstall' });
-  const n = res?.result?.restored || 0;
-  $('uninstall-msg').textContent = n ? `Brought back ${n} napping tab${n === 1 ? '' : 's'}.` : 'No tabs were napping.';
+  const { restored = 0, stuck = 0 } = res?.result || {};
+  if (stuck) {
+    uninstallStep(1);
+    $('uninstall-msg').textContent = `${plural(stuck, 'tab')} didn't come back yet. Switch to ${stuck === 1 ? 'it' : 'them'} once, then press step 1 again.`;
+    return;
+  }
+  $('uninstall-msg').textContent = `${restored === 1 ? 'Your napping tab is back' : restored ? `All ${restored} napping tabs are back` : 'No tabs were napping'}, so nothing will be lost. Blocking is paused. Press step 2 to remove Focus Garden.`;
+  uninstallStep(2);
+  $('confirm-uninstall').focus();
+  // Changed your mind and walked away? Blocking comes back on by itself.
+  clearTimeout(uninstallReset);
+  uninstallReset = setTimeout(keepInstalled, 150_000);
+});
+
+async function keepInstalled() {
+  clearTimeout(uninstallReset);
+  uninstallStep(1);
+  await sendMessage({ type: 'cancelUninstall' });
+  $('uninstall-msg').textContent = 'Focus Garden is staying. Welcome back!';
+}
+
+$('confirm-uninstall').addEventListener('click', async () => {
   try {
+    // Must run straight from this click: Chrome only shows its "Remove?" box for a fresh click.
     await chrome.management.uninstallSelf({ showConfirmDialog: true });
   } catch {
-    // Cancelled: switch blocking back on if a session is running.
-    await sendMessage({ type: 'cancelUninstall' });
-    $('uninstall-msg').textContent += ' Focus Garden is staying. Welcome back!';
+    await keepInstalled(); // cancelled in Chrome's box
   }
+});
+$('keep-installed').addEventListener('click', keepInstalled);
+
+// ---------- garden sounds ----------
+
+const ambience = createAmbience();
+
+function renderSound() {
+  const btn = $('garden-sound');
+  btn.setAttribute('aria-pressed', String(soundOn));
+  btn.title = `Garden sounds: ${soundOn ? 'on' : 'off'} (S)`;
+  btn.setAttribute('aria-label', soundOn ? 'Garden sounds are on. Turn them off' : 'Garden sounds are off. Turn them on');
+  ambience.setPhase($('garden').dataset.sky);
+  // Stay quiet when you can't see the garden, or while your focus music is playing.
+  ambience.setQuiet(document.hidden || !!state?.music?.playing);
+  if (heardClick) ambience.setOn(soundOn);
+}
+
+// Browsers only allow sound after you click or press a key on the page.
+let heardClick = false;
+function firstClick() {
+  if (heardClick) return;
+  heardClick = true;
+  renderSound();
+}
+addEventListener('pointerdown', firstClick, { capture: true });
+addEventListener('keydown', firstClick, { capture: true });
+document.addEventListener('visibilitychange', renderSound);
+
+async function toggleSound() {
+  soundOn = !soundOn;
+  heardClick = true;
+  renderSound();
+  await chrome.storage.local.set({ gardenSound: soundOn });
+}
+$('garden-sound').addEventListener('click', toggleSound);
+addEventListener('keydown', (e) => {
+  if ((e.key !== 's' && e.key !== 'S') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  toggleSound();
 });
 
 // ---------- full screen ----------
@@ -1043,6 +1413,7 @@ setInterval(() => {
   if (now - skyAt > 30_000) {
     skyAt = now;
     renderSky();
+    renderSound();
   }
   if (state.session?.kind === 'focus' && now - growAt > 20_000) {
     growAt = now;
@@ -1050,6 +1421,12 @@ setInterval(() => {
     if (btn) btn.innerHTML = growingSVG();
   }
 }, 1000);
+
+setTimeout(spawnDew, 4000);
+setInterval(() => Math.random() < 0.5 && spawnDew(), 25_000);
+setInterval(() => Math.random() < 0.5 && spawnVisitor(), 9_000);
+setTimeout(spawnVisitor, 2500);
+setInterval(petEmote, 6_500);
 
 chrome.storage.onChanged.addListener((_c, area) => area === 'local' && refresh());
 chrome.permissions.onAdded.addListener(refresh);

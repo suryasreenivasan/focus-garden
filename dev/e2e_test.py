@@ -59,9 +59,12 @@ try:
     c.send("Runtime.enable", {}, sw_session)
     base = f"chrome-extension://{ext_id}/"
 
-    # welcome tab opened on install?
-    time.sleep(1)
-    urls = [t["url"] for t in c.send("Target.getTargets")["targetInfos"] if t["type"] == "page"]
+    # welcome tab opened on install? (give a busy machine a few seconds)
+    for _ in range(20):
+        time.sleep(0.5)
+        urls = [t["url"] for t in c.send("Target.getTargets")["targetInfos"] if t["type"] == "page"]
+        if any(u.endswith("garden.html#welcome") for u in urls):
+            break
     check(any(u.endswith("garden.html#welcome") for u in urls), "welcome page opened on install")
 
     # the how-it-works guide on that page
@@ -205,7 +208,11 @@ try:
     def players():
         return len(c.eval(sw_session, "chrome.runtime.getContexts({contextTypes: ['OFFSCREEN_DOCUMENT']})"))
     check("Soft rain" in c.eval(pop, "document.getElementById('sound-name').textContent"), "sound bar shows the picked sound")
-    c.eval(pop, "document.getElementById('sound-play').click()"); time.sleep(1.5)
+    c.eval(pop, "document.getElementById('sound-play').click()")
+    for _ in range(16):
+        time.sleep(0.5)
+        if music().get("playing") == "rain" and players() == 1:
+            break
     check(music().get("playing") == "rain" and players() == 1, "play button starts rain in the background sound player")
     check(c.eval(pop, "document.getElementById('sound-play').getAttribute('aria-pressed')") == "true", "play button shows as pressed")
     c.eval(pop, "document.getElementById('sound-toggle').click()"); time.sleep(0.3)
@@ -430,6 +437,25 @@ try:
         close("pets")
         q("document.querySelector('#pet-lane .pet[data-pet=bunny]').click(); 1"); time.sleep(0.4)
         check("Hoppy Harvest" in q("document.querySelector('#pet-lane .pet[data-pet=bunny] .bubble').textContent"), "clicking a pet shows its boost")
+        # zoom in on a plot: tap a plant, step to the next plot, zoom back out
+        q("document.querySelector('#bed .plot[data-plot=\"1\"] .slot[data-id] button').click(); 1"); time.sleep(1.2)
+        check(q("!document.getElementById('closeup').hidden && document.getElementById('garden').classList.contains('zoomed')"), "tapping a plant zooms in on its plot")
+        check(q("document.querySelectorAll('#cu-plants .cu-slot').length") == 6 and q("document.getElementById('cu-title').textContent") == "Plot 1", "the close-up shows all 6 spots of plot 1")
+        check(q("document.querySelector('#cu-plants .cu-slot[data-id] .say') !== null"), "the tapped plant says hi")
+        cards = q("[...document.querySelectorAll('#cu-plants .cu-card strong')].map(x => x.textContent)")
+        check(all(cards) and len(cards) == 6, f"every spot has a name card ({cards})")
+        shot(g, "zoom.png")
+        q("document.getElementById('cu-next').click(); 1"); time.sleep(0.5)
+        check(q("document.getElementById('cu-title').textContent") == "Plot 2" and q("location.hash") == "#plot-2", "the arrow moves to the next plot")
+        q("document.getElementById('cu-out').click(); 1"); time.sleep(0.8)
+        check(q("document.getElementById('closeup').hidden && !document.getElementById('garden').classList.contains('zoomed')"), "Whole garden zooms back out")
+        # dewdrops: 1 coin each, 5 a day
+        before = q("chrome.storage.local.get('coins').then(d => d.coins)")
+        got = [q("chrome.runtime.sendMessage({type:'collectDew'})") for _ in range(6)]
+        after = q("chrome.storage.local.get('coins').then(d => d.coins)")
+        check(after == before + 5 and all(r["ok"] for r in got[:5]) and not got[5]["ok"], f"dewdrops give 1 coin each, 5 a day ({before} -> {after}, {got[5].get('error')})")
+        q(f"chrome.storage.local.set({{coins: {before}}})"); time.sleep(0.5)
+        check(q("document.getElementById('garden-sound').getAttribute('aria-pressed')") == "true", "garden sounds are on by default (speaker button)")
         # music panel: allow a music site, add a music file, play it
         check(panel("music"), "Music button opens the music panel")
         q("document.querySelector('[data-add-msite=\"music.youtube.com\"]').click()"); time.sleep(0.8)
@@ -444,11 +470,15 @@ try:
           const dt = new DataTransfer(); dt.items.add(new File([buf], 'Study playlist.wav', {type: 'audio/wav'}));
           const input = document.getElementById('m-files'); input.files = dt.files; input.dispatchEvent(new Event('change'));
           // saving to IndexedDB can take a moment on a busy machine
-          for (let i = 0; i < 50 && !document.getElementById('track-list').innerText.includes('Study'); i++) await new Promise(r => setTimeout(r, 100));
+          for (let i = 0; i < 120 && !document.getElementById('track-list').innerText.includes('Study'); i++) await new Promise(r => setTimeout(r, 100));
           return document.getElementById('track-list').innerText;
         })()"""
         check("Study playlist" in q(wav), "adding a music file lists it")
-        q("document.querySelector('[data-sound=mine]').click()"); time.sleep(1.5)
+        q("document.querySelector('[data-sound=mine]').click()")
+        for _ in range(16):
+            time.sleep(0.5)
+            if q("chrome.storage.local.get('music').then(d => d.music.playing)") == "mine":
+                break
         check(q("chrome.storage.local.get('music').then(d => d.music.playing)") == "mine", "My music plays your own files")
         q("document.querySelector('[data-sound=mine]').click()"); time.sleep(1.5)
         check(q("chrome.storage.local.get('music').then(d => d.music.playing)") is None, "tapping it again pauses")
@@ -481,6 +511,38 @@ try:
         q("chrome.runtime.sendMessage({type:'giveUp'})"); time.sleep(2.5)
         urls = [c.send("Target.getTargetInfo", {}, t)["targetInfo"]["url"] for t in (t2, t3)]
         check(not any(u.startswith(base) for u in urls), f"giving up brings every napping tab back ({[u[:30] for u in urls]})")
+        # tabs already open on a blocked site only nap when you switch to them
+        bg = c.send("Target.createTarget", {"url": "https://www.youtube.com/watch?v=later", "background": True})["targetId"]
+        time.sleep(2.5)
+        q("chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(2.5)
+        info = lambda t: c.send("Target.getTargetInfo", {"targetId": t})["targetInfo"]["url"]
+        check(not info(bg).startswith(base), f"a background tab on a blocked site is left alone when focus starts ({info(bg)[:40]})")
+        c.send("Target.activateTarget", {"targetId": bg}); time.sleep(2.5)
+        check(info(bg).startswith(base + "blocked.html"), "switching to that tab puts it to sleep")
+        bgs = c.send("Target.attachToTarget", {"targetId": bg, "flatten": True})["sessionId"]
+        c.send("Runtime.enable", {}, bgs); ext_sessions.add(bgs); time.sleep(0.5)
+        c.eval(bgs, "document.getElementById('back').click(); 1")
+        for _ in range(12):
+            time.sleep(0.5)
+            active = q("chrome.tabs.query({active: true}).then(t => t.map(x => x.url || ''))")
+            if not any(u.startswith(base + "blocked.html") for u in active):
+                break
+        check(not any(u.startswith(base + "blocked.html") for u in active) and info(bg).startswith(base + "blocked.html"),
+              f"Back to studying returns to your last tab and the tab keeps napping (active {[u.replace(base, '') [:40] for u in active]}, that tab {info(bg).replace(base, '')[:30]})")
+        # removing safely from the Settings buttons: step 2 only appears once the tabs are back
+        c.send("Target.activateTarget", {"targetId": c.send("Target.getTargetInfo", {}, g)["targetInfo"]["targetId"]})
+        q("document.getElementById('safe-uninstall').click(); 1")
+        for _ in range(30):
+            time.sleep(0.5)
+            if q("!document.getElementById('confirm-uninstall').hidden"): break
+        msg = q("document.getElementById('uninstall-msg').textContent")
+        check(q("!document.getElementById('confirm-uninstall').hidden") and not info(bg).startswith(base),
+              f"remove safely: step 2 appears only after the napping tab is back ({msg[:60]})")
+        q("document.getElementById('keep-installed').click(); 1"); time.sleep(1.5)
+        check(len(c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")) > 0 and q("document.getElementById('confirm-uninstall').hidden"),
+              "Keep it switches blocking back on")
+        # end that session without adding a plant to the journal
+        q("chrome.storage.local.set({session: null}).then(() => chrome.runtime.sendMessage({type:'restoreTabs'})).then(() => chrome.runtime.sendMessage({type:'cancelUninstall'}))"); time.sleep(1.5)
         q("chrome.storage.local.set({lastResult: null})"); time.sleep(0.5)
         check(panel("stickers"), "Stickers button opens the sticker book")
         check(q("document.querySelectorAll('#rare-list .rare-card').length") == 3, "sticker book lists the 3 rare blooms")

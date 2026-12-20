@@ -6,10 +6,11 @@ import { newSeed, speciesName } from './lib/plants.js';
 import { seedById, potById, levelInfo } from './lib/catalog.js';
 import { squishyById } from './lib/squishies.js';
 import { dayKey } from './lib/stats.js';
-import { bloomReward, addPetXp, helpersOf, plotsFor, petSlotsFor, VARIANTS } from './lib/game.js';
+import { bloomReward, addPetXp, helpersOf, plotsFor, petSlotsFor, VARIANTS, dewLeft } from './lib/game.js';
 
 const ALARM_END = 'phase-end';
 const ALARM_TICK = 'badge-tick';
+const ALARM_UNINSTALL = 'uninstall-wait';
 const BLOCKED_PAGE = chrome.runtime.getURL('blocked.html');
 
 // ---------- lifecycle ----------
@@ -26,16 +27,7 @@ chrome.runtime.onStartup.addListener(reconcile);
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === ALARM_END) await finishPhase();
   else if (alarm.name === ALARM_TICK) await updateBadge();
-});
-
-// If the block list changes mid-session, rebuild the rules straight away.
-chrome.storage.onChanged.addListener(async (changes, area) => {
-  if (area !== 'local' || !changes.settings) return;
-  const before = changes.settings.oldValue?.blocklist || [];
-  const after = changes.settings.newValue?.blocklist || [];
-  if (before.join() === after.join()) return;
-  const { session } = await loadAll();
-  if (session?.kind === 'focus') await applyBlocking(session);
+  else if (alarm.name === ALARM_UNINSTALL) await reconcile(); // "remove safely" was never finished
 });
 
 // Changing the block list or the allowed music sites mid-session takes effect right away.
@@ -80,10 +72,10 @@ async function reconcile() {
 // ---------- messages from the popup / pages ----------
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  const handlers = { start, giveUp, dismissResult, buy, equip, musicPlay, musicStop, musicVolume, restoreTabs, prepareUninstall, cancelUninstall };
+  const handlers = { start, giveUp, dismissResult, buy, equip, musicPlay, musicStop, musicVolume, restoreTabs, prepareUninstall, cancelUninstall, backToWork, collectDew };
   const fn = handlers[msg?.type];
   if (!fn || msg.target === 'offscreen') return false;
-  fn(msg)
+  fn(msg, _sender)
     .then((result) => sendResponse({ ok: true, result }))
     .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
   return true; // keep the channel open for the async reply
@@ -149,6 +141,19 @@ async function giveUp() {
   await chrome.storage.local.set({ session: null, history, lastResult });
   await endPhaseCleanup('stopped');
   return lastResult;
+}
+
+/** Tap a dewdrop in the garden: one coin, up to five a day, never during focus. */
+async function collectDew() {
+  const today = dayKey(Date.now());
+  const { session, coins } = await loadAll();
+  const { dew } = await chrome.storage.local.get('dew');
+  if (session?.kind === 'focus') throw new Error('Dewdrops can wait until your plant blooms.');
+  const left = dewLeft(dew, today);
+  if (!left) throw new Error('That was the last dewdrop today. More tomorrow!');
+  const total = coins + 1;
+  await chrome.storage.local.set({ coins: total, dew: { day: today, count: (dew?.day === today ? dew.count : 0) + 1 } });
+  return { coins: total, left: left - 1 };
 }
 
 /** Spend coins on a seed, pot or pet. A new seed or pot is also picked for the next session. */
@@ -308,19 +313,45 @@ async function restoreTabs() {
     if (original && !targets.has(t.id)) targets.set(t.id, original);
   }
   await Promise.all([...targets].map(([tabId, url]) => chrome.tabs.update(tabId, { url }).catch(() => {})));
+  await chrome.storage.session.set({ napped: [] });
   return targets.size;
 }
 
-/** Before removing the extension: lift the blocks and bring every napping tab back. */
-async function prepareUninstall() {
-  await applyBlocking(null);
-  const restored = await restoreTabs();
-  await musicStop().catch(() => {});
-  return { restored };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Napping tabs (by id) that still show the napping page. */
+async function stillNapping() {
+  const ids = new Set();
+  const pages = await chrome.runtime.getContexts({ contextTypes: ['TAB'] }).catch(() => []);
+  for (const p of pages) if (p.documentUrl?.startsWith(BLOCKED_PAGE) && p.tabId >= 0) ids.add(p.tabId);
+  const tabs = await chrome.tabs.query({ url: `${BLOCKED_PAGE}*` }).catch(() => []);
+  for (const t of tabs) ids.add(t.id);
+  return [...ids];
 }
 
-/** The user cancelled Chrome's "Remove extension?" dialog: carry on as before. */
+/**
+ * Before removing the extension: lift the blocks and bring every napping tab back, then WAIT
+ * until each one has really left the napping page. Chrome closes any tab still showing an
+ * extension page when the extension is removed, so the "Remove" button only appears after this.
+ */
+async function prepareUninstall() {
+  await applyBlocking(null);
+  await musicStop().catch(() => {});
+  // If the remove step is never finished, switch blocking back on after a few minutes.
+  chrome.alarms.create(ALARM_UNINSTALL, { delayInMinutes: 3 });
+  const restored = await restoreTabs();
+  let left = await stillNapping();
+  for (let i = 0; left.length && i < 60; i++) {
+    await sleep(250);
+    if (i === 20) await restoreTabs(); // nudge any tab that hasn't moved after 5 seconds
+    left = await stillNapping();
+  }
+  return { restored, stuck: left.length };
+}
+
+/** The user cancelled Chrome's "Remove extension?" dialog (or never finished): carry on as before. */
 async function cancelUninstall() {
+  await chrome.alarms.clear(ALARM_UNINSTALL);
   await reconcile();
 }
 
@@ -447,16 +478,77 @@ async function applyBlocking(session) {
 
   await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds, addRules });
 
-  // Tabs already sitting on a blocked site get reloaded so the block takes effect now.
+  // Only the tab you're looking at naps right away. Other open tabs on blocked sites are left
+  // alone until you switch to them (see napIfBlocked), so starting a session doesn't reload
+  // your whole browser. Opening a blocked site is caught by the rules above.
   if (redirected.length) {
-    const tabs = await chrome.tabs.query({ url: redirected.flatMap(originsFor) }).catch(() => []);
-    const { settings } = await loadAll();
-    const allowed = (url) => {
-      const host = new URL(url).hostname;
-      return settings.musicSites.some((d) => host === d || host.endsWith(`.${d}`));
-    };
-    for (const tab of tabs) if (tab.url && !allowed(tab.url)) chrome.tabs.reload(tab.id).catch(() => {});
+    const tabs = await chrome.tabs.query({ active: true }).catch(() => []);
+    for (const tab of tabs) await napIfBlocked(tab, session);
   }
+}
+
+/** Is this address on the block list (with access granted) and not an allowed music site? */
+async function shouldNap(url, settings) {
+  if (!/^https?:/i.test(url || '')) return false;
+  const host = new URL(url).hostname;
+  const on = (d) => host === d || host.endsWith(`.${d}`);
+  if (settings.musicSites.some(on)) return false;
+  const domain = settings.blocklist.find(on);
+  return !!domain && chrome.permissions.contains({ origins: originsFor(domain) });
+}
+
+/** Put one tab to sleep if it's on a blocked site during focus. Reloading lets the redirect rule show the napping page. */
+async function napIfBlocked(tab, session) {
+  if (!tab?.url || session?.kind !== 'focus') return;
+  const { settings } = await loadAll();
+  if (!(await shouldNap(tab.url, settings))) return;
+  const { napped = [] } = await chrome.storage.session.get('napped');
+  await chrome.storage.session.set({ napped: [...new Set([...napped, tab.id])] });
+  await chrome.tabs.reload(tab.id).catch(() => {});
+}
+
+// Switching to a tab that's on a blocked site puts it to sleep then.
+chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+  const { active = {}, prev = {} } = await chrome.storage.session.get(['active', 'prev']);
+  if (active[windowId] !== tabId) {
+    if (active[windowId] !== undefined) prev[windowId] = active[windowId];
+    active[windowId] = tabId;
+    await chrome.storage.session.set({ active, prev });
+  }
+  const { session } = await loadAll();
+  if (session?.kind !== 'focus') return;
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  await napIfBlocked(tab, session);
+});
+
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const { napped = [] } = await chrome.storage.session.get('napped');
+  if (napped.includes(tabId)) await chrome.storage.session.set({ napped: napped.filter((id) => id !== tabId) });
+});
+
+/**
+ * "Back to studying" on the napping page. A tab that was napping because you switched to it
+ * stays asleep and you go back to the tab you were on before. A blocked site you just opened
+ * goes back a page (or, in a brand-new tab, closes and returns you to your last tab).
+ */
+async function backToWork({ canGoBack }, sender) {
+  const tab = sender?.tab;
+  if (!tab) return 'none';
+  const { napped = [], prev = {} } = await chrome.storage.session.get(['napped', 'prev']);
+  const wasNapped = napped.includes(tab.id);
+  if (!wasNapped && canGoBack) return 'back';
+  let target = prev[tab.windowId];
+  const t = target !== undefined && target !== tab.id ? await chrome.tabs.get(target).catch(() => null) : null;
+  if (t && !(t.url || '').startsWith(BLOCKED_PAGE)) await chrome.tabs.update(t.id, { active: true });
+  else {
+    // No earlier tab to go back to: pick the nearest tab that isn't napping, or open a new one.
+    const others = (await chrome.tabs.query({ windowId: tab.windowId })).filter((x) => x.id !== tab.id && !(x.url || '').startsWith(BLOCKED_PAGE));
+    const near = others.sort((a, b) => Math.abs(a.index - tab.index) - Math.abs(b.index - tab.index))[0];
+    if (near) await chrome.tabs.update(near.id, { active: true });
+    else await chrome.tabs.create({ windowId: tab.windowId, active: true });
+  }
+  if (!wasNapped) await chrome.tabs.remove(tab.id).catch(() => {});
+  return 'switched';
 }
 
 // ---------- badge & notifications ----------

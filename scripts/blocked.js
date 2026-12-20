@@ -29,13 +29,11 @@ let restoring = false;
 
 $('safe-remove').href = chrome.runtime.getURL('garden.html#remove');
 
+// "Back to studying": if this tab fell asleep when you switched to it, it stays asleep and you go
+// back to the tab you were on. If you just opened a blocked site, you go back a page instead.
 $('back').addEventListener('click', async () => {
-  if (history.length > 1) {
-    history.back();
-  } else {
-    const tab = await chrome.tabs.getCurrent();
-    if (tab) chrome.tabs.remove(tab.id);
-  }
+  const res = await chrome.runtime.sendMessage({ type: 'backToWork', canGoBack: history.length > 1 }).catch(() => null);
+  if (res?.result === 'back' || !res?.ok) history.back();
 });
 
 function render() {

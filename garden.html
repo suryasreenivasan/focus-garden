@@ -77,6 +77,26 @@
     <section class="plots" id="bed" aria-label="Your garden plots" tabindex="-1"></section>
     <div class="pet-lane" id="pet-lane" aria-label="Your pets"></div>
 
+    <!-- Close-up: the camera zooms into one plot so you can see every plant up close. -->
+    <section class="closeup" id="closeup" hidden aria-labelledby="cu-title">
+      <div class="cu-head">
+        <button type="button" class="gbtn white small cu-out" id="cu-out" aria-label="Zoom out to the whole garden">
+          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="13.5" cy="13.5" r="8.5" fill="#fff" stroke="#3b2a22" stroke-width="3"/><path d="M20 20l7 7M9.5 13.5h8" stroke="#3b2a22" stroke-width="3.2" stroke-linecap="round"/></svg>
+          <span>Whole garden</span>
+        </button>
+        <h2 id="cu-title">Plot 1</h2>
+        <span class="cu-count" id="cu-count"></span>
+      </div>
+      <button type="button" class="cu-arrow prev" id="cu-prev" aria-label="Previous plot"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M19.5 7 10.5 16l9 9" fill="none" stroke="#3b2a22" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="cu-stage" id="cu-stage">
+        <ul class="cu-plants" id="cu-plants"></ul>
+        <div class="cu-planter" aria-hidden="true"></div>
+        <div class="cu-pets" id="cu-pets" aria-hidden="true"></div>
+      </div>
+      <button type="button" class="cu-arrow next" id="cu-next" aria-label="Next plot"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M12.5 7l9 9-9 9" fill="none" stroke="#3b2a22" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <p class="cu-hint">Tap a plant to say hi · <kbd>←</kbd> <kbd>→</kbd> switch plots · <kbd>Esc</kbd> zoom out</p>
+    </section>
+
     <!-- HUD: top bar -->
     <header class="hud-top">
       <div class="player" id="player">
@@ -96,6 +116,12 @@
 
       <div class="hud-right">
         <span class="coin-pill" id="coins"></span>
+        <button type="button" class="icon-btn" id="garden-sound" aria-pressed="true" aria-label="Garden sounds" title="Garden sounds: on (S)">
+          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M5 12.5h5l6.5-5.5v18L10 19.5H5Z" fill="#fff" stroke="#3b2a22" stroke-width="2.6" stroke-linejoin="round"/><path class="snd-on" d="M21 12q2.6 4 0 8M24.5 9q5 7 0 14" fill="none" stroke="#3b2a22" stroke-width="2.6" stroke-linecap="round"/><path class="snd-off" d="M21.5 12.5l6 7M27.5 12.5l-6 7" stroke="#3b2a22" stroke-width="2.8" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="zoom-in" aria-label="Zoom in on your plots" title="Zoom in (Z)">
+          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="13.5" cy="13.5" r="8.5" fill="#fff" stroke="#3b2a22" stroke-width="3"/><path d="M20 20l7 7M9.5 13.5h8M13.5 9.5v8" stroke="#3b2a22" stroke-width="3.2" stroke-linecap="round"/></svg>
+        </button>
         <button type="button" class="icon-btn help-btn" id="open-help" aria-label="How it works" title="How it works">
           <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M11.5 12.2a4.6 4.6 0 1 1 6.6 4.1c-1.4.7-2.1 1.6-2.1 3.1v.6" fill="none" stroke="#3b2a22" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="25" r="2.2" fill="#3b2a22"/></svg>
         </button>
@@ -315,9 +341,11 @@
           </div>
 
           <h3 class="mt" id="remove">Removing Focus Garden</h3>
-          <p class="muted small">Chrome closes any tab that's napping when an extension is removed. This button brings every napping tab back to its page first, then asks Chrome to remove Focus Garden.</p>
+          <p class="muted small">Chrome closes any tab that's napping when an extension is removed. Step 1 brings every napping tab back to its page and waits until they're all back. Step 2 asks Chrome to remove Focus Garden.</p>
           <div class="row">
-            <button type="button" class="btn btn-secondary" id="safe-uninstall">Restore tabs &amp; remove safely…</button>
+            <button type="button" class="btn btn-secondary" id="safe-uninstall">1. Bring back napping tabs</button>
+            <button type="button" class="btn btn-danger" id="confirm-uninstall" hidden>2. Remove Focus Garden</button>
+            <button type="button" class="btn btn-ghost" id="keep-installed" hidden>Keep it</button>
           </div>
           <p class="small muted" id="uninstall-msg" aria-live="polite"></p>
         </div>
@@ -362,7 +390,7 @@
           <div class="tour-text">
             <p class="tour-step">Step 4 of 5</p>
             <h3>Earn coins and level up</h3>
-            <p>Every bloom earns <strong>coins</strong> and XP. Spend coins in the <strong>Shop</strong> on seeds and pots. Each level opens a new plot with room for 6 more plants, and lucky blooms come out <strong>Golden</strong>, <strong>Rainbow</strong> or <strong>Moonlit</strong> for extra coins.</p>
+            <p>Every bloom earns <strong>coins</strong> and XP. Spend coins in the <strong>Shop</strong> on seeds and pots. Each level opens a new plot with room for 6 more plants, and lucky blooms come out <strong>Golden</strong>, <strong>Rainbow</strong> or <strong>Moonlit</strong> for extra coins. Between sessions, tap the <strong>dewdrops</strong> that appear on your plants for a bonus coin.</p>
           </div>
         </li>
         <li class="tour-page" data-art="pets">

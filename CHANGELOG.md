@@ -1,0 +1,58 @@
+# Changelog
+
+Every version of Focus Garden, newest first.
+
+## 1.3.0 (2026-12-20)
+
+A livelier garden you can zoom into, plus kinder tab handling.
+
+### New
+- **Zoom in on your plots.** Tap any plant, the plot sign, the magnifier button in the top bar, or press **Z**. The camera flies into that plot, so you see every plant up close with a name card: its kind, how long you focused, the date, and whether it's a rare bloom. Use the arrows (or **←** **→**) to visit your other plots, and **Esc**, **Whole garden** or scrolling down to zoom back out. Each plot also has its own link (`garden.html#plot-2`).
+- **Plants say hi.** Tap a plant and it wiggles, sends up little hearts and says something, like how many minutes you focused together.
+- **Garden sounds.** While the garden tab is open and in front: a breeze and birdsong by day, crickets and the odd owl at night. Tapping a plant chimes and dewdrops pop. Turn sounds off or on with the speaker button or the **S** key. They stay quiet while your focus music plays and when you switch tabs. Like the focus sounds, they're made in your browser, with no audio files to download.
+- **Dewdrops.** Between sessions, a dewdrop sometimes appears on one of your plants. Tap it for 1 coin, up to 5 a day. They never appear while a seed is growing.
+- **Visitors.** Birds fly across the sky, petals drift by, a ladybug crawls along the grass, and shooting stars streak across the night sky. Your pets now show little emotes (hearts, music notes, sleepy z's at night) and follow you into the close-up. Everything holds still if your computer is set to reduce motion.
+
+### Changed
+- **Blocked tabs only nap when you look at them.** Starting a session no longer reloads every open tab on a blocked site. The tab in front naps straight away; other tabs nap when you switch to them. Opening a blocked site naps it as before.
+- **"Back to studying" now takes you somewhere useful.** On a tab that fell asleep when you switched to it, it goes back to the tab you were on before, and the sleeping tab stays asleep until focus time ends. On a blocked site you just opened, it goes back a page, or closes a brand-new tab and returns you to your last one.
+- **Removing Focus Garden safely is now two steps.** Step 1 wakes every napping tab and waits until each one is really back on its page. Only then does step 2 (**Remove Focus Garden**) appear. Before, Chrome's "Remove?" box appeared straight away, and confirming it quickly could still close tabs that hadn't finished switching back. **Keep it** (or waiting 3 minutes) switches blocking back on.
+- Locked plots tell you which level opens them when you tap them.
+- The guide's coins step mentions dewdrops.
+
+## 1.2.0 updates (2026-12-19)
+
+These shipped later the same day, without a version change.
+
+- **A first-run guide.** "How Focus Garden works" opens the first time you open the garden: 5 short steps with pictures (plant, focus, sites nap, coins and plots, pets). A **?** button in the garden and the popup opens it again any time.
+- **A 3-step intro in the popup** for brand-new gardens, with **Got it** and **See the full guide**.
+- **Clearer permission wording.** The guide's last step asks you to "give Focus Garden permission to block your websites" and explains that, without it, sites are still blocked but Chrome shows its plain error page. Settings shows **needs permission** and a **Give permission** button for each site that doesn't have it yet.
+- Fixed the Settings site list squeezing domain names until they broke mid-word.
+
+## 1.2.0 (2026-12-19)
+
+The garden became a game screen.
+
+- **A sky that follows your clock:** sunrise, day, sunset and night with a moon, stars and fireflies. Plants still grow at night. Settings can keep it always day or always night.
+- **Plots:** each holds 6 plants, and every level opens another, up to 6 plots (36 plants). When they're all full, your oldest plants rest in your journal.
+- **Pets with boosts:** squishies became pets that wander the garden. Bring up to 3 (slots open at levels 1, 3 and 5). Each gives a coin boost and levels up as you focus together.
+- **Rare plants:** Golden (×2 coins), Rainbow (×3) and, at night, Moonlit (×1.5).
+- **A chunky game-style HUD:** level and progress bar, coins, a settings gear, a full-screen button (or **F**), a side menu and a big Plant button.
+- **The popup** follows the sky, has a settings gear and shows your pet buddy and how your coins added up.
+- Text in every page is pinned to your browser's own size.
+
+## 1.1.0 (2026-12-18)
+
+- Pick a seed and a pot in the popup and press Plant. Cute plants and pots with faces.
+- Coins, a shop for seeds, pots and squishies, garden levels and a sticker book.
+- Calming focus sounds made in your browser, your own music files, and music sites you can allow during focus.
+- Napping tabs go back to their page when a session ends, plus a safe-removal button.
+- A polish pass on the shop, journal, music panel and dark mode, and install and showcase videos.
+
+## 1.0.0 (2026-12-16)
+
+- First version: a focus timer with presets, custom lengths and breaks.
+- Blocks the sites on your list during focus, with a friendly napping page when you allow it.
+- Each finished session grows a plant drawn in code; giving up wilts it.
+- A garden page with streaks, total focus time, a 14-day chart and settings.
+- Everything stays on your computer: no accounts, no tracking, no network requests.
