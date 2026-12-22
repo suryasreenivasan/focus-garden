@@ -13,9 +13,11 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
   <img src="docs/screenshots/popup-bloomed.png" width="250" alt="Popup after a session: the plant bloomed with sparkles, +coins and a new sticker">
 </p>
 
-<p align="center"><b><a href="#install-unpacked">How to install</a></b> (with a step-by-step video) · <a href="docs/videos/showcase.mp4">Watch the 24-second tour</a></p>
+<p align="center"><b><a href="#install-unpacked">How to install</a></b> (with a step-by-step video) · <a href="https://suryasreenivasan.github.io/#trailer-focus-garden">Watch the 24-second tour</a></p>
 
-<p align="center"><a href="docs/videos/showcase.mp4"><img src="docs/videos/showcase-poster.jpg" width="640" alt="Focus Garden tour video: plant a seed, stay focused, distracting sites nap, and every plant joins your garden. Click to play."></a></p>
+<p align="center"><a href="https://suryasreenivasan.github.io/#trailer-focus-garden"><img src="docs/videos/trailer-preview.webp" width="640" alt="Focus Garden tour video: plant a seed, stay focused, distracting sites nap, and every plant joins your garden. Click to play."></a></p>
+
+<p align="center"><b><a href="https://suryasreenivasan.github.io/#trailer-focus-garden">▶ Watch the trailer with sound</a></b> (24 seconds)</p>
 
 ## How it plays
 
