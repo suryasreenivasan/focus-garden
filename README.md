@@ -13,11 +13,11 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
   <img src="docs/screenshots/popup-bloomed.png" width="250" alt="Popup after a session: the plant bloomed with sparkles, +coins and a new sticker">
 </p>
 
-<p align="center"><b><a href="#install-unpacked">How to install</a></b> (with a step-by-step video) · <a href="https://suryasreenivasan.github.io/#trailer-focus-garden">Watch the 24-second tour</a></p>
+<p align="center"><b><a href="#install-unpacked">How to install</a></b> (with a step-by-step video) · <b><a href="#already-have-it-how-to-update">How to update</a></b> · <a href="https://suryasreenivasan.github.io/#trailer-focus-garden">Watch the trailer</a></p>
 
-<p align="center"><a href="https://suryasreenivasan.github.io/#trailer-focus-garden"><img src="docs/videos/trailer-preview.webp" width="640" alt="Focus Garden tour video: plant a seed, stay focused, distracting sites nap, and every plant joins your garden. Click to play."></a></p>
+<p align="center"><a href="https://suryasreenivasan.github.io/#trailer-focus-garden"><img src="docs/videos/trailer-preview.webp" width="640" alt="Moving preview of the Focus Garden trailer: the garden fills with plants, farm animals say hi, and cute food gets chopped, stirred and eaten. Click to play the full trailer."></a></p>
 
-<p align="center"><b><a href="https://suryasreenivasan.github.io/#trailer-focus-garden">▶ Watch the trailer with sound</a></b> (24 seconds)</p>
+<p align="center"><b><a href="https://suryasreenivasan.github.io/#trailer-focus-garden">▶ Watch the trailer with sound</a></b> (68 seconds, all real gameplay) · <a href="docs/videos/trailer.mp4">video file</a></p>
 
 ## How it plays
 
@@ -102,9 +102,43 @@ Focus Garden isn't on the Chrome Web Store yet. You can load it straight from a 
 
 Keep the folder where it is: Chrome loads Focus Garden from it, so deleting or moving it breaks the extension.
 
-**Updating:** put the new version's files in the same folder, then press **Reload** on Focus Garden's card in `chrome://extensions`. Your garden, coins and settings are kept.
+Already have it? See [how to update](#already-have-it-how-to-update).
 
 It also works in Microsoft Edge (`edge://extensions`, same steps) and other Chromium browsers (Chrome 116 or newer).
+
+## Already have it? How to update
+
+Updating takes about a minute and **keeps your garden**: plants, coins, pets, farm and settings.
+
+> **Two rules:** don't press **Remove** on the old version (that deletes your garden), and put the new files in the **same folder** as before. Chrome ties your garden to that folder, so loading the new version from a different one starts a new, empty garden.
+
+**If you downloaded the ZIP**
+
+1. **Finish or stop your focus session** first, so no tabs are napping.
+2. **Find your current folder.** Go to `chrome://extensions`, click **Details** on Focus Garden, and look at **Source** (or **Loaded from**). That's the folder to update.
+3. **Download the new version:** [focus-garden-main.zip](https://github.com/suryasreenivasan/focus-garden/archive/refs/heads/main.zip). Unzip it somewhere else, like your Desktop.
+4. **Copy the new files over the old ones.** Open the unzipped folder until you see `manifest.json`, select everything (**Ctrl + A**, or **Cmd + A** on a Mac) and copy it. Paste it into the folder from step 2 and choose **Replace the files in the destination** (Windows) or **Replace** (Mac).
+5. **Reload it.** Back in `chrome://extensions`, press the round **reload arrow ↻** on Focus Garden's card.
+6. **Check it worked.** The card shows the new version number (the latest is at the top of the [changelog](CHANGELOG.md)). Refresh your garden tab if it was open. You can delete the unzipped copy now.
+
+**If you used `git clone`**
+
+```
+cd focus-garden
+git pull
+```
+
+Then press the reload arrow ↻ on Focus Garden's card in `chrome://extensions`.
+
+<details>
+<summary><b>Something went wrong?</b></summary>
+
+- **My garden is empty.** The new version was probably loaded from a different folder, so you may see two Focus Gardens in `chrome://extensions`. Don't remove the old one: it still has your garden. Copy the new files into *its* folder, reload it, then remove the new, empty one.
+- **The version number didn't change.** The files probably went one folder too deep. `manifest.json` should be directly inside the folder from step 2, replacing the old one.
+- **Want a copy of your data first?** Garden → **Settings** (the gear) → **Download my data (JSON)**. It's a record for you to keep; Focus Garden can't load it back in yet.
+- **What's new in 1.4?** The farm and kitchen open at level 2, so if you've grown 3 plants they're ready right away. Press **?** in the garden to see the new guide.
+
+</details>
 
 ## Uninstalling
 
