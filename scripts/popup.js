@@ -335,6 +335,9 @@ function renderResult(changed) {
     if (lastResult.levelUp) rewards += `<span class="reward level pop-in">Level up: ${esc(lastResult.levelUp)}</span>`;
     if (lastResult.newPlot) rewards += `<span class="reward level pop-in">New plot unlocked</span>`;
     if (lastResult.newSlot) rewards += `<span class="reward pet pop-in">New pet slot</span>`;
+    if (lastResult.farmOpened) rewards += '<span class="reward level pop-in">The farm and kitchen are open!</span>';
+    if (lastResult.farm?.ripe) rewards += `<span class="reward level pop-in">${lastResult.farm.ripe} crop${lastResult.farm.ripe === 1 ? '' : 's'} ready to harvest</span>`;
+    if (lastResult.farm?.made) rewards += '<span class="reward level pop-in">Your animals made goodies</span>';
     for (const up of lastResult.petUps || []) {
       rewards += `<span class="reward pet pop-in">${esc(squishyById(up.id)?.name || up.id)} reached Lv ${up.level}</span>`;
     }

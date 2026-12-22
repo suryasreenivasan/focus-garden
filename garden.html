@@ -7,6 +7,7 @@
   <link rel="icon" href="icons/icon-32.png">
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/garden.css">
+  <link rel="stylesheet" href="styles/farm.css">
   <script type="module" src="scripts/garden.js"></script>
 </head>
 <body class="game">
@@ -157,7 +158,18 @@
         <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M12.5 22.5V9l12-3v13.5" fill="none" stroke="#3b2a22" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="9.2" cy="23" rx="4.2" ry="3.3" fill="#fff" stroke="#3b2a22" stroke-width="2.3"/><ellipse cx="21.2" cy="20" rx="4.2" ry="3.3" fill="#fff" stroke="#3b2a22" stroke-width="2.3"/></svg>
         <span>Music</span>
       </button>
+      <div class="menu-right">
+        <button type="button" class="menu-btn tone-orange" data-open="farm" data-farm>
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M5 14 L16 5 L27 14 V27H5Z" fill="#fff" stroke="#3b2a22" stroke-width="2.4" stroke-linejoin="round"/><path d="M11.500 27v-9h9v9M11.500 18l9 9M20.500 18l-9 9" fill="#ff9d8c" stroke="#3b2a22" stroke-width="2" stroke-linejoin="round"/><circle cx="16" cy="12.500" r="1.800" fill="#3b2a22"/></svg>
+          <span>Farm</span><b class="badge-dot" id="badge-farm" hidden></b>
+        </button>
+        <button type="button" class="menu-btn tone-red" data-open="kitchen" data-farm>
+        <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M9 19.500C3.500 19 3.500 10.500 9.500 10.500 10 4.500 22 4.500 22.500 10.500 28.500 10.500 28.500 19 23 19.500V27H9Z" fill="#fff" stroke="#3b2a22" stroke-width="2.4" stroke-linejoin="round"/><path d="M9 23.500h14" stroke="#3b2a22" stroke-width="2"/><circle cx="13" cy="16" r="1.300" fill="#3b2a22"/><circle cx="19" cy="16" r="1.300" fill="#3b2a22"/><path d="M14.500 18.500q1.500 1.400 3 0" fill="none" stroke="#3b2a22" stroke-width="1.500" stroke-linecap="round"/></svg>
+          <span>Kitchen</span><b class="badge-dot" id="badge-kitchen" hidden></b>
+        </button>
+      </div>
     </nav>
+    <button type="button" class="mood" id="mood" hidden></button>
 
     <!-- HUD: bottom. Plant from here, or watch the timer while a seed grows. -->
     <div class="action-bar" id="action-bar">
@@ -208,6 +220,82 @@
       <p class="shop-msg" id="pets-msg" role="status" aria-live="polite"></p>
       <h3 class="shelf-title">All pets</h3>
       <ul class="shop-grid pets" id="pet-list"></ul>
+    </div>
+  </dialog>
+
+  <dialog class="panel tone-orange" id="farm" aria-labelledby="farm-title">
+    <header class="panel-head">
+      <h2 id="farm-title">Farm</h2>
+      <span class="coin-pill small" data-coins></span>
+      <button type="button" class="close-btn" data-close aria-label="Close farm"></button>
+    </header>
+    <div class="panel-body">
+      <p class="farm-wait" hidden>Shh, a plant is growing! You can look around, but the farm and kitchen wait until it blooms.</p>
+      <div class="tabs" role="tablist" aria-label="Farm">
+        <button type="button" role="tab" id="tab-patch" aria-controls="farm-patch" aria-selected="true">Veggie patch</button>
+        <button type="button" role="tab" id="tab-barn" aria-controls="farm-barn" aria-selected="false" tabindex="-1">Barnyard</button>
+      </div>
+      <div id="farm-patch" role="tabpanel" aria-labelledby="tab-patch">
+        <p class="panel-intro">Pick a seed, then tap the soil. <strong>Every focus minute makes your crops grow.</strong></p>
+        <ul class="patch" id="patch" aria-label="Veggie patch"></ul>
+        <div class="farm-row"><p class="shop-msg" id="farm-msg" role="status" aria-live="polite"></p><button type="button" class="btn btn-secondary" id="plant-all"></button><button type="button" class="btn btn-primary" id="harvest-all">Harvest all</button></div>
+        <h3 class="shelf-title">Seeds</h3>
+        <ul class="seed-tray" id="seed-tray"></ul>
+      </div>
+      <div id="farm-barn" role="tabpanel" aria-labelledby="tab-barn" hidden>
+        <p class="panel-intro">Tap an animal to look after it. Keep it as a <strong>pet</strong>, let it make goodies while you focus, or send it to the kitchen when it's grown.</p>
+        <ul class="barnyard" id="barnyard" aria-label="Your animals"></ul>
+        <div class="farm-row"><p class="shop-msg" id="barn-msg" role="status" aria-live="polite"></p><span class="muted small" id="barn-count"></span><button type="button" class="btn btn-primary" id="collect-all">Collect all</button></div>
+        <div class="critter-card card" id="critter-card" hidden></div>
+        <h3 class="shelf-title">Adopt an animal</h3>
+        <ul class="shop-grid" id="animal-shop"></ul>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="panel tone-red" id="kitchen" aria-labelledby="kitchen-title">
+    <header class="panel-head">
+      <h2 id="kitchen-title">Kitchen</h2>
+      <span class="head-note" id="cook-count"></span>
+      <button type="button" class="close-btn" data-close aria-label="Close kitchen"></button>
+    </header>
+    <div class="panel-body">
+      <p class="farm-wait" hidden>Shh, a plant is growing! You can look around, but the farm and kitchen wait until it blooms.</p>
+      <div class="kitchen-mood" id="kitchen-mood"></div>
+      <div class="tabs" role="tablist" aria-label="Kitchen">
+        <button type="button" role="tab" id="tab-cook" aria-controls="kit-cook" aria-selected="true">Cookbook</button>
+        <button type="button" role="tab" id="tab-fridge" aria-controls="kit-fridge" aria-selected="false" tabindex="-1">Fridge</button>
+        <button type="button" role="tab" id="tab-pantry" aria-controls="kit-pantry" aria-selected="false" tabindex="-1">Pantry</button>
+      </div>
+      <p class="shop-msg" id="kitchen-msg" role="status" aria-live="polite"></p>
+      <div id="kit-cook" role="tabpanel" aria-labelledby="tab-cook">
+        <div class="farm-row"><p class="panel-intro">Cook well for more stars. Each star makes the food's boost last one more focus session.</p>
+          <div class="seg" id="cook-filter" role="radiogroup" aria-label="Show recipes"><button type="button" role="radio" data-filter="all" aria-checked="true">All</button><button type="button" role="radio" data-filter="ready" aria-checked="false">Can cook now</button></div></div>
+        <ul class="shop-grid recipes" id="recipes"></ul>
+      </div>
+      <div id="kit-fridge" role="tabpanel" aria-labelledby="tab-fridge" hidden><p class="panel-intro">Eat a dish before you focus: it boosts your next sessions and makes your garden happier.</p><ul class="shop-grid recipes" id="fridge"></ul></div>
+      <div id="kit-pantry" role="tabpanel" aria-labelledby="tab-pantry" hidden><ul class="pantry" id="pantry"></ul></div>
+    </div>
+  </dialog>
+
+  <dialog class="panel tone-gold cook" id="cook" aria-labelledby="cook-title">
+    <header class="panel-head">
+      <h2 id="cook-title">Cooking</h2>
+      <ol class="cook-steps" id="cook-steps" aria-label="Cooking steps"></ol>
+      <button type="button" class="close-btn" data-close aria-label="Stop cooking (nothing is used up)"></button>
+    </header>
+    <div class="cook-stage" id="cook-stage"></div>
+  </dialog>
+
+  <dialog class="panel tone-pink small-panel" id="bye" aria-labelledby="bye-title">
+    <header class="panel-head"><h2 id="bye-title">Say goodbye?</h2></header>
+    <div class="panel-body">
+      <div class="bye-pic" id="bye-pic" aria-hidden="true"></div>
+      <p id="bye-text"></p>
+      <form method="dialog" class="row">
+        <button class="btn btn-primary" value="keep" autofocus>Keep them</button>
+        <button class="btn btn-secondary" value="cook">Send to the kitchen</button>
+      </form>
     </div>
   </dialog>
 
@@ -364,7 +452,7 @@
         <li class="tour-page" data-art="plant">
           <div class="tour-art" aria-hidden="true"></div>
           <div class="tour-text">
-            <p class="tour-step">Step 1 of 5</p>
+            <p class="tour-step">Step 1 of 7</p>
             <h3>Plant a seed</h3>
             <p>Pick a seed and how long you want to focus, then press <strong>Plant</strong>. You can plant from the toolbar popup or with the big <strong>Plant</strong> button in your garden.</p>
           </div>
@@ -372,7 +460,7 @@
         <li class="tour-page" data-art="focus">
           <div class="tour-art" aria-hidden="true"></div>
           <div class="tour-text">
-            <p class="tour-step">Step 2 of 5</p>
+            <p class="tour-step">Step 2 of 7</p>
             <h3>Stay focused while it grows</h3>
             <p>Your plant grows while the timer runs. Finish and it <strong>blooms</strong> in your garden. Give up early and it wilts, so stick with it! Then take a short break.</p>
           </div>
@@ -380,7 +468,7 @@
         <li class="tour-page" data-art="nap">
           <div class="tour-art" aria-hidden="true"></div>
           <div class="tour-text">
-            <p class="tour-step">Step 3 of 5</p>
+            <p class="tour-step">Step 3 of 7</p>
             <h3>Distracting sites take a nap</h3>
             <p>While you focus, the sites on your block list are paused. When the timer ends they wake up again, and tabs that were napping go back to normal. You choose the list in <strong>Settings</strong>.</p>
           </div>
@@ -388,15 +476,31 @@
         <li class="tour-page" data-art="coins">
           <div class="tour-art" aria-hidden="true"></div>
           <div class="tour-text">
-            <p class="tour-step">Step 4 of 5</p>
+            <p class="tour-step">Step 4 of 7</p>
             <h3>Earn coins and level up</h3>
             <p>Every bloom earns <strong>coins</strong> and XP. Spend coins in the <strong>Shop</strong> on seeds and pots. Each level opens a new plot with room for 6 more plants, and lucky blooms come out <strong>Golden</strong>, <strong>Rainbow</strong> or <strong>Moonlit</strong> for extra coins. Between sessions, tap the <strong>dewdrops</strong> that appear on your plants for a bonus coin.</p>
+          </div>
+        </li>
+        <li class="tour-page" data-art="farm">
+          <div class="tour-art" aria-hidden="true"></div>
+          <div class="tour-text">
+            <p class="tour-step">Step 5 of 7</p>
+            <h3>Start a little farm</h3>
+            <p>Flowers come first! After <strong>3 flowers</strong> (level 2) the <strong>Farm</strong> opens. Plant carrots, tomatoes and more, and raise chickens, cows and other animals. Crops and animals <strong>grow while you focus</strong>. Keep an animal as a pet, collect its eggs or milk, or send it to the kitchen for food.</p>
+          </div>
+        </li>
+        <li class="tour-page" data-art="cook">
+          <div class="tour-art" aria-hidden="true"></div>
+          <div class="tour-text">
+            <p class="tour-step">Step 6 of 7</p>
+            <h3>Cook, eat, get boosts</h3>
+            <p>On your break, play the <strong>cooking game</strong>: chop, mix, stir and cook to earn up to 3 stars. Eating makes your <strong>garden happier</strong> (happy gardens earn more coins) and gives <strong>boosts</strong> like extra coins or faster crops. More stars, longer boosts. The kitchen waits while you focus.</p>
           </div>
         </li>
         <li class="tour-page" data-art="pets">
           <div class="tour-art" aria-hidden="true"></div>
           <div class="tour-text">
-            <p class="tour-step">Step 5 of 5</p>
+            <p class="tour-step">Step 7 of 7</p>
             <h3>Adopt pets that help</h3>
             <p>Pets live in your garden and give coin boosts, like extra coins in the morning. Adopt them in <strong>Pets</strong> and bring up to 3 along. They level up as you focus together.</p>
             <div class="tour-perm" id="tour-perm">
@@ -419,7 +523,7 @@
   <dialog class="panel tone-red small-panel" id="reset-dialog" aria-labelledby="reset-title">
     <header class="panel-head"><h2 id="reset-title">Reset your garden?</h2></header>
     <div class="panel-body">
-      <p>This deletes every plant, your coins, stickers, pets, unlocked seeds and pots, and your history from this browser. It can't be undone. Your block list and timer settings are kept.</p>
+      <p>This deletes every plant, your coins, stickers, pets, farm, food, unlocked seeds and pots, and your history from this browser. It can't be undone. Your block list and timer settings are kept.</p>
       <form method="dialog" class="row">
         <button class="btn btn-secondary" value="cancel" autofocus>Keep my garden</button>
         <button class="btn btn-danger" value="reset">Delete everything</button>

@@ -2,6 +2,26 @@
 
 Every version of Focus Garden, newest first.
 
+## 1.4.0 (2026-12-21)
+
+Grow it, cook it, eat it. Flowers still come first: the farm and kitchen open at level 2, after your third flower.
+
+### New
+- **A veggie patch.** Grow 12 crops, from carrots (free) and lettuce to strawberries, corn, pumpkins and cocoa. Crops grow with every minute you focus, never while you're away or if you give up. The patch starts with 4 spots and gets 2 more per level.
+- **A barnyard.** Raise chickens, fish, cows, sheep and pigs, all with faces. Babies grow up while you focus, then make eggs, seaweed, milk, cheese or truffles. You start with a chick called Nugget. Rename anyone you like.
+- **Pets or food, your choice.** Keep up to 3 farm animals as pets: they walk around your garden, make goodies 25% faster and can never be sent to the kitchen. Or send a grown animal to the kitchen for 3 ingredients. It always asks first, and nothing gory is shown.
+- **A cooking game.** 28 dishes with faces, from Sunny Egg Toast to Midnight Ramen. Each is 2 or 3 short rounds: **chop** on the line, **mix** by catching ingredients (watch out for the stinky socks), **stir** along with the star, and **cook** until golden. Do well for up to 3 stars. It works with a mouse, touch or just the keyboard, and you can skip it for 1 star. Quitting halfway uses nothing up.
+- **Eating gives boosts.** Extra coins, faster crops, bigger harvests, busier animals, faster pet levels, or better odds of rare plants. A boost lasts one focus session per star, and you can have 3 at once.
+- **Garden happiness.** Food cheers up your garden. A happier garden earns up to 15% more coins, and its plants send up little hearts. Happiness fades slowly each day.
+- **Two new pages in the guide** for the farm and the kitchen.
+
+### Changed
+- The farm and kitchen wait while you focus, so they're something to do on your break.
+- The "how you earned coins" list shows food and happiness on their own lines.
+- Quick taps in the shop and farm can no longer overwrite each other.
+- Deleting all data also clears your farm and food.
+- Fixed: "Back to studying" could land on a blocked site, either in your last tab or one page back, and sometimes that site was awake. It now always takes you somewhere you can study.
+
 ## 1.3.0 (2026-12-20)
 
 A livelier garden you can zoom into, plus kinder tab handling.

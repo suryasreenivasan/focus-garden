@@ -7,7 +7,7 @@ usage (from the repo root): python dev/e2e_test.py real|granted [shots]
 """
 import base64, json, os, shutil, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
-from cdp import CDP, launch
+from cdp import CDP, close as close_browser, launch
 
 import tempfile
 HERE = os.path.join(tempfile.gettempdir(), "focus-garden-e2e")
@@ -19,8 +19,7 @@ take_shots = "shots" in sys.argv
 
 ext = SRC
 if mode == "granted":
-    ext = os.path.join(HERE, "ext-test")
-    shutil.rmtree(ext, ignore_errors=True)
+    ext = os.path.join(HERE, f"ext-test-{os.getpid()}")
     shutil.copytree(SRC, ext, ignore=shutil.ignore_patterns(".git", "docs", "dev"))
     m = json.load(open(os.path.join(ext, "manifest.json")))
     m["host_permissions"] = ["*://*/*"]
@@ -75,14 +74,13 @@ try:
       const vis = () => [...document.querySelectorAll('.tour-page')].findIndex(p => !p.hidden);
       const out = {open: document.getElementById('welcome').open, first: vis(), title: document.getElementById('welcome-title').textContent};
       const next = document.getElementById('tour-next');
-      for (let i = 0; i < 4; i++) next.click();
+      for (let i = 0; i < 6; i++) next.click();
       out.last = vis(); out.button = next.textContent; out.perm = !document.getElementById('tour-perm').hidden; out.permBtn = document.getElementById('grant').textContent;
       next.click(); out.closed = !document.getElementById('welcome').open;
-      await new Promise(r => setTimeout(r, 300));
-      out.dismissed = (await chrome.storage.local.get('welcomeDismissed')).welcomeDismissed;
+      for (let i = 0; i < 50 && !out.dismissed; i++) { await new Promise(r => setTimeout(r, 100)); out.dismissed = !!(await chrome.storage.local.get('welcomeDismissed')).welcomeDismissed; }
       return out; })()""")
     check(tour["open"] and tour["first"] == 0 and tour["title"] == "How Focus Garden works", f"install opens the how-it-works guide at step 1 ({tour})")
-    check(tour["last"] == 4 and tour["button"] == "Start growing", "Next walks through 5 steps and ends with Start growing")
+    check(tour["last"] == 6 and tour["button"] == "Start growing", "Next walks through 7 steps and ends with Start growing")
     check(tour["perm"] == (mode != "granted"), f"the last step offers the block-list permission only when it's missing ({tour['perm']})")
     check(tour["permBtn"] == "Give permission to block websites", f"the permission button says what it's for ({tour['permBtn']})")
     check(tour["closed"] and tour["dismissed"] is True, "Start growing closes the guide and it won't pop up again")
@@ -244,7 +242,10 @@ try:
     sess = c.eval(pop, "chrome.storage.local.get('session').then(d => d.session)")
     check(sess and sess["kind"] == "focus" and sess["minutes"] == 25, "start button begins a 25-min focus session")
     check(sess and sess["species"] == "tulip" and sess["pot"] == "terracotta", "session plants the chosen seed in the chosen pot")
-    time.sleep(1)
+    for _ in range(20):  # the sound player takes a moment to start on a busy machine
+        if music().get("playing") == "musicbox":
+            break
+        time.sleep(0.5)
     check(music().get("playing") == "musicbox" and music().get("auto"), "sound starts on its own with the focus session")
     check(c.eval(pop, "!document.getElementById('view-running').hidden"), "popup switches to running view")
     rules = c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")
@@ -299,7 +300,10 @@ try:
     check(len(hist) == 1 and hist[0]["status"] == "wilted", "giving up records a wilted plant")
     time.sleep(1)
     check(music().get("playing") is None, "sound that started with focus stops when you give up")
-    check(len(c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")) == 0, "rules removed after giving up")
+    t0 = time.time()
+    while (left := len(c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()"))) and time.time() - t0 < 10:
+        time.sleep(0.1)
+    check(left == 0, f"rules removed after giving up ({time.time() - t0:.1f} s of extra waiting)")
     check("wilted" in c.eval(pop, "document.getElementById('result-title').textContent"), "popup shows wilted result")
     shot(pop, "popup-wilted.png")
     if mode == "granted":
@@ -316,7 +320,13 @@ try:
     time.sleep(0.5)
     # blocked page open during session should flip to "free" when the session ends
     if mode == "granted":
-        c.eval(tab, "location.href = " + json.dumps("https://www.instagram.com/") + "; 1"); time.sleep(1.5)
+        c.send("Page.navigate", {"url": "https://www.instagram.com/"}, tab)
+        for _ in range(20):  # the page it was on before may still be loading
+            time.sleep(0.5)
+            asleep = c.send("Target.getTargetInfo", {}, tab)["targetInfo"]["url"]
+            if asleep.startswith(base + "blocked.html") and "instagram" in asleep:
+                break
+        check(asleep.startswith(base + "blocked.html") and "instagram" in asleep, f"instagram naps during the short session ({asleep.replace(base, '')[:50]})")
     print("  waiting ~62 s for the 1-minute session to finish...")
     time.sleep(62)
     hist = c.eval(pop, "chrome.storage.local.get('history').then(d => d.history)")
@@ -512,7 +522,8 @@ try:
         urls = [c.send("Target.getTargetInfo", {}, t)["targetInfo"]["url"] for t in (t2, t3)]
         check(not any(u.startswith(base) for u in urls), f"giving up brings every napping tab back ({[u[:30] for u in urls]})")
         # tabs already open on a blocked site only nap when you switch to them
-        bg = c.send("Target.createTarget", {"url": "https://www.youtube.com/watch?v=later", "background": True})["targetId"]
+        # (a plain text page on that site, so it doesn't reload itself half way through)
+        bg = c.send("Target.createTarget", {"url": "https://www.youtube.com/robots.txt?v=later", "background": True})["targetId"]
         time.sleep(2.5)
         q("chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(2.5)
         info = lambda t: c.send("Target.getTargetInfo", {"targetId": t})["targetInfo"]["url"]
@@ -529,6 +540,23 @@ try:
                 break
         check(not any(u.startswith(base + "blocked.html") for u in active) and info(bg).startswith(base + "blocked.html"),
               f"Back to studying returns to your last tab and the tab keeps napping (active {[u.replace(base, '') [:40] for u in active]}, that tab {info(bg).replace(base, '')[:30]})")
+        # the tab you were on before is a blocked site too: skip it rather than put it to sleep
+        c.send("Target.activateTarget", {"targetId": c.send("Target.getTargetInfo", {}, t2)["targetInfo"]["targetId"]}); time.sleep(2)
+        c.send("Target.activateTarget", {"targetId": bg}); time.sleep(1.5)
+        c.eval(sw_session, "chrome.tabs.query({}).then(async (all) => { const bg = all.find(t => t.active && (t.url || '').includes('v=later')); const other = all.find(t => t.id !== bg?.id && (t.url || '').includes('youtube')); const {prev} = await chrome.storage.session.get('prev'); prev[bg.windowId] = other.id; await chrome.storage.session.set({prev}); })")
+        c.eval(bgs, "document.getElementById('back').click(); 1"); time.sleep(2)
+        active = q("chrome.tabs.query({active: true}).then(t => t.map(x => x.url || ''))")
+        check(not any("youtube" in u or "blocked.html" in u for u in active), f"Back to studying never lands on another blocked site ({[u.replace(base, '')[:40] for u in active]})")
+        # a page that moved on by itself while asleep in the background: one page back is blocked too
+        q("chrome.runtime.sendMessage({type:'giveUp'})"); time.sleep(2.5)
+        c.send("Target.activateTarget", {"targetId": c.send("Target.getTargetInfo", {}, g)["targetInfo"]["targetId"]}); time.sleep(0.5)
+        q("chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(1.5)
+        c.eval(bgs, "location.href = 'https://www.youtube.com/robots.txt?v=next'; 1"); time.sleep(2)
+        c.send("Target.activateTarget", {"targetId": bg}); time.sleep(1)
+        c.eval(bgs, "document.getElementById('back').click(); 1"); time.sleep(4)
+        active = q("chrome.tabs.query({active: true}).then(t => t.map(x => x.url || ''))")
+        check(not any("youtube" in u for u in active) and info(bg).startswith(base + "blocked.html"),
+              f"Back to studying doesn't step back onto the blocked site ({[u.replace(base, '')[:40] for u in active]}, that tab {info(bg).replace(base, '')[:40]})")
         # removing safely from the Settings buttons: step 2 only appears once the tabs are back
         c.send("Target.activateTarget", {"targetId": c.send("Target.getTargetInfo", {}, g)["targetInfo"]["targetId"]})
         q("document.getElementById('safe-uninstall').click(); 1")
@@ -592,7 +620,7 @@ try:
     errs = errors()
     check(not errs, "no console errors or uncaught exceptions" + ("" if not errs else f": {errs}"))
 finally:
-    import subprocess; subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
-    time.sleep(1)
-    shutil.rmtree(prof, ignore_errors=True)
+    close_browser(proc, ws, prof)
+    if ext != SRC:
+        shutil.rmtree(ext, ignore_errors=True)
     print("\nFAILURES:", fails if fails else "none")

@@ -7,6 +7,9 @@ import { SQUISHIES, squishySVG, squishyById } from '../lib/squishies.js';
 import { SOUNDS, soundIcon, MUSIC_SITE_SUGGESTIONS } from '../lib/sounds.js';
 import { listTracks, addTrack, removeTrack } from '../lib/tracks.js';
 import { createAmbience } from '../lib/ambience.js';
+import { FARM_LEVEL, animalById, isGrown } from '../lib/farm.js';
+import { animalSVG, itemSVG, dishSVG } from '../lib/farm-art.js';
+import { initFarm, renderFarm, farmOpen, farmNews, gardenMood } from './farm.js';
 import {
   PLOT_SIZE, MAX_PLOTS, plotsFor, plotLevel, PET_SLOT_LEVELS, petLevel, PET_BOOSTS, boostText, VARIANTS, skyPhase, skyArc,
   DEW_PER_DAY, dewLeft,
@@ -75,6 +78,7 @@ function render() {
   renderPlots(stats);
   renderCloseup();
   renderPets();
+  renderFarm(state);
   renderAction();
   renderShop();
   renderPetPanel();
@@ -316,7 +320,8 @@ function renderCloseup() {
   $('cu-plants').innerHTML = list.map(cuSlot).join('');
   $('cu-prev').hidden = $('cu-next').hidden = openPlots < 2;
   const pets = state.pets.equipped;
-  $('cu-pets').innerHTML = pets.map((id, i) => `<span class="cu-pet" data-pet="${esc(id)}" style="--n:${i}">${squishySVG(id)}</span>`).join('');
+  const farmPets = state.farm.animals.filter((a) => a.pet).map((a) => animalSVG(a.kind, { baby: !isGrown(a) }));
+  $('cu-pets').innerHTML = [...farmPets, ...pets.map((id) => squishySVG(id))].slice(0, 3).map((art, i) => `<span class="cu-pet" style="--n:${i}">${art}</span>`).join('');
 }
 
 function plotRect(n) {
@@ -457,8 +462,12 @@ function sayHi(li) {
   li.appendChild(say);
   setTimeout(() => say.remove(), 3200);
   ambience.chime();
+  floatHearts(li, 4);
+}
+
+function floatHearts(li, n) {
   if (reducedMotion.matches) return;
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < n; k++) {
     const heart = document.createElement('span');
     heart.className = 'heart';
     heart.setAttribute('aria-hidden', 'true');
@@ -553,8 +562,9 @@ const petNodes = new Map();
 
 function renderPets() {
   const { equipped, xp } = state.pets;
+  const farmPets = farmOpen(state) ? state.farm.animals.filter((a) => a.pet) : [];
   for (const [id, node] of petNodes) {
-    if (equipped.includes(id)) continue;
+    if (equipped.includes(id) || farmPets.some((a) => `farm-${a.id}` === id)) continue;
     clearTimeout(node._walk);
     node.remove();
     petNodes.delete(id);
@@ -578,6 +588,30 @@ function renderPets() {
     node.setAttribute('aria-label', `${sq.name}, level ${lv}: ${boostText(id, lv)}. Press to pet it.`);
     node.querySelector('.pet-tag').innerHTML = `${esc(sq.name)} <b>Lv ${lv}</b>`;
   });
+  // Farm animals you kept as pets live on the lawn too.
+  farmPets.forEach((a, i) => {
+    const key = `farm-${a.id}`;
+    let node = petNodes.get(key);
+    if (!node) {
+      node = document.createElement('button');
+      node.type = 'button';
+      node.className = 'pet farm-pet';
+      node.dataset.farmPet = a.id;
+      node.innerHTML = '<span class="pet-tag" aria-hidden="true"></span><span class="pet-body"></span>';
+      node.style.left = `${24 + ((i * 31 + 7) % 60)}%`;
+      $('pet-lane').appendChild(node);
+      petNodes.set(key, node);
+      node._walk = setTimeout(() => wander(node), 1200 + i * 1100);
+    }
+    const look = `${a.kind}${isGrown(a)}`;
+    if (node.dataset.look !== look) {
+      node.dataset.look = look;
+      node.querySelector('.pet-body').innerHTML = animalSVG(a.kind, { baby: !isGrown(a) });
+    }
+    node.style.setProperty('--row', String(i));
+    node.setAttribute('aria-label', `${a.name}, your pet ${animalById(a.kind).name.toLowerCase()}. Press to pet it.`);
+    node.querySelector('.pet-tag').textContent = a.name;
+  });
 }
 
 /** Stroll to a random spot, rest a bit, repeat. Pets stand still for people who prefer less motion. */
@@ -598,6 +632,15 @@ function wander(node) {
   }, ms);
 }
 
+const FARM_CHATTER = {
+  chicken: ['Bawk! You did great today.', 'Cluck if you love carrots!'],
+  fish: ['Blub blub! *happy splash*', 'My tub is the best tub.'],
+  cow: ['Moo-velous focus!', 'Got a snack? Moo?'],
+  sheep: ['Baa-rilliant work!', 'I am 90% fluff.'],
+  pig: ['Oink! I found a nice smell.', 'Mud bath later?'],
+};
+const pickLine = (list) => list[Math.floor(Math.random() * list.length)];
+
 function squish(el) {
   el.classList.remove('squished');
   void el.offsetWidth; // restart the animation
@@ -608,8 +651,9 @@ $('pet-lane').addEventListener('click', (e) => {
   const node = e.target.closest('.pet');
   if (!node) return;
   squish(node);
+  const farmPet = state.farm.animals.find((a) => a.id === node.dataset.farmPet);
   const id = node.dataset.pet;
-  const lv = petLevel(state.pets.xp[id] || 0).level;
+  const lv = id ? petLevel(state.pets.xp[id] || 0).level : 0;
   let bubble = node.querySelector('.bubble');
   if (!bubble) {
     bubble = document.createElement('span');
@@ -617,7 +661,10 @@ $('pet-lane').addEventListener('click', (e) => {
     bubble.setAttribute('aria-hidden', 'true');
     node.appendChild(bubble);
   }
-  bubble.innerHTML = `<strong>${esc(PET_BOOSTS[id].name)}</strong>${esc(boostText(id, lv))}`;
+  bubble.innerHTML = farmPet
+    ? `<strong>${esc(farmPet.name)}</strong>${esc(pickLine(FARM_CHATTER[farmPet.kind]))}`
+    : `<strong>${esc(PET_BOOSTS[id].name)}</strong>${esc(boostText(id, lv))}`;
+  if (farmPet) ambience.chime();
   bubble.classList.remove('show');
   void bubble.offsetWidth;
   bubble.classList.add('show');
@@ -663,11 +710,16 @@ $('plant-now').addEventListener('click', plantNow);
 
 // ---------- panels ----------
 
-const PANELS = ['shop', 'pets', 'stickers', 'journal', 'music', 'settings', 'welcome'];
+const PANELS = ['shop', 'farm', 'kitchen', 'pets', 'stickers', 'journal', 'music', 'settings', 'welcome'];
 
 function openPanel(id, scrollTo) {
   const dialog = $(id);
   if (!dialog) return;
+  if ((id === 'farm' || id === 'kitchen') && !farmOpen(state)) {
+    const lvl = levelInfo(computeStats(state.history).grown);
+    toast(`${itemSVG('carrot')}<span>The ${id} opens at <strong>level ${FARM_LEVEL}</strong>. Grow ${plural(lvl.toNext, 'more flower')} first!</span>`);
+    return;
+  }
   document.querySelectorAll('dialog[open]').forEach((d) => d !== dialog && d.close());
   if (id === 'welcome' && !dialog.open) showTourPage(0);
   if (!dialog.open) dialog.showModal();
@@ -719,6 +771,8 @@ function tourArt() {
     focus: `<div class="ta-timer">${plantSVG({ species: 'sunflower', seed: 11, pot: 'pink', growth: 0.65, state: 'growing' })}<span class="ta-clock">25:00</span></div>`,
     nap: `<div class="ta-nap"><div class="ta-site"><span class="ta-bar"><i></i><i></i><i></i></span><span class="ta-zzz">z<small>z</small><sub>z</sub></span><span class="ta-moon"></span></div><p>This can wait!</p></div>`,
     coins: `<div class="ta-row">${plantSVG({ species: 'tulip', seed: 4, pot: 'terracotta', growth: 1, state: 'grown', variant: 'golden' })}<span class="ta-coins">${coinSVG}<b>+12</b></span></div>`,
+    farm: `<div class="ta-row ta-farm">${itemSVG('carrot')}${animalSVG('chicken')}${itemSVG('tomato')}</div>`,
+    cook: `<div class="ta-row ta-cook">${dishSVG('burger')}${dishSVG('onigiri')}</div>`,
     pets: `<div class="ta-row ta-pets">${squishySVG('bunny')}${squishySVG('chick')}${squishySVG('frog')}</div>`,
   };
   tourPages.forEach((page) => { page.querySelector('.tour-art').innerHTML = art[page.dataset.art]; });
@@ -791,6 +845,8 @@ function celebrate() {
     const h = state.history.find((x) => x.id === r.id);
     toast(`${coinSVG}<span>Your ${esc(h ? plantName(h).toLowerCase() : 'plant')} bloomed! <strong>+${r.earned}</strong></span>`, r.variant ? `rare ${r.variant}` : 'good');
     if (r.levelUp) toast(`<span><strong>Level up!</strong> You're a ${esc(r.levelUp)}${r.newPlot ? ' · new plot open' : ''}${r.newSlot ? ' · new pet slot' : ''}</span>`, 'level');
+    if (r.farmOpened) toast(`${itemSVG('carrot')}<span><strong>The farm and kitchen are open!</strong> Nugget the chick is waiting for you.</span>`, 'level');
+    farmNews(r.farm);
     for (const u of r.petUps || []) toast(`<span>${esc(squishyById(u.id)?.name || 'Your pet')} reached <strong>level ${u.level}</strong>!</span>`, 'pet');
   } else if (r.status === 'wilted') {
     toast('<span>Your plant wilted. Plant another whenever you are ready.</span>', 'sad');
@@ -1291,6 +1347,7 @@ $('reset-dialog').addEventListener('close', async () => {
       unlocked: { seeds: [], pots: [] }, choice: { seed: 'daisy', pot: 'terracotta' },
       pets: { owned: [], equipped: [], xp: {} }, decor: { owned: [], placed: {} },
     });
+    await chrome.storage.local.remove('farm');
     seenIds = null;
     refresh();
   }
@@ -1382,6 +1439,8 @@ addEventListener('keydown', (e) => {
   toggleSound();
 });
 
+initFarm({ toast, sounds: ambience, openPanel });
+
 // ---------- full screen ----------
 
 async function toggleFullscreen() {
@@ -1427,6 +1486,14 @@ setInterval(() => Math.random() < 0.5 && spawnDew(), 25_000);
 setInterval(() => Math.random() < 0.5 && spawnVisitor(), 9_000);
 setTimeout(spawnVisitor, 2500);
 setInterval(petEmote, 6_500);
+// A happy garden shows it: plants send up little hearts, more often the happier they are.
+setInterval(() => {
+  if (!state || reducedMotion.matches || document.hidden || !farmOpen(state)) return;
+  if (Math.random() * 4 > gardenMood(state).index) return;
+  const spots = document.querySelectorAll('#bed .slot[data-id]');
+  const li = spots[Math.floor(Math.random() * spots.length)];
+  if (li) floatHearts(li, 2);
+}, 3_500);
 
 chrome.storage.onChanged.addListener((_c, area) => area === 'local' && refresh());
 chrome.permissions.onAdded.addListener(refresh);

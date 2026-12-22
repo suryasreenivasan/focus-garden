@@ -7,6 +7,7 @@ import { seedById, potById, levelInfo } from './lib/catalog.js';
 import { squishyById } from './lib/squishies.js';
 import { dayKey } from './lib/stats.js';
 import { bloomReward, addPetXp, helpersOf, plotsFor, petSlotsFor, VARIANTS, dewLeft } from './lib/game.js';
+import * as farmRules from './lib/farm.js';
 
 const ALARM_END = 'phase-end';
 const ALARM_TICK = 'badge-tick';
@@ -25,7 +26,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
 chrome.runtime.onStartup.addListener(reconcile);
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === ALARM_END) await finishPhase();
+  if (alarm.name === ALARM_END) await oneAtATime(finishPhase);
   else if (alarm.name === ALARM_TICK) await updateBadge();
   else if (alarm.name === ALARM_UNINSTALL) await reconcile(); // "remove safely" was never finished
 });
@@ -56,7 +57,7 @@ async function reconcile() {
     if (!players.length) await chrome.storage.local.set({ music: { playing: null } });
   }
   if (session && Date.now() >= session.endsAt) {
-    await finishPhase();
+    await oneAtATime(finishPhase);
     return;
   }
   await applyBlocking(session);
@@ -71,11 +72,22 @@ async function reconcile() {
 
 // ---------- messages from the popup / pages ----------
 
+// Actions that spend or earn run one at a time, so quick taps can't overwrite each other.
+let queue = Promise.resolve();
+function oneAtATime(fn) {
+  const run = queue.then(fn);
+  queue = run.catch(() => {});
+  return run;
+}
+
+const FARM_ACTIONS = ['plantCrop', 'harvest', 'buyAnimal', 'collect', 'keepAsPet', 'renameAnimal', 'toKitchen', 'cook', 'eat'];
+const QUEUED = new Set([...FARM_ACTIONS, 'start', 'giveUp', 'buy', 'equip', 'collectDew']);
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const handlers = { start, giveUp, dismissResult, buy, equip, musicPlay, musicStop, musicVolume, restoreTabs, prepareUninstall, cancelUninstall, backToWork, collectDew };
-  const fn = handlers[msg?.type];
+  const fn = FARM_ACTIONS.includes(msg?.type) ? farmAction : handlers[msg?.type];
   if (!fn || msg.target === 'offscreen') return false;
-  fn(msg, _sender)
+  (QUEUED.has(msg.type) ? oneAtATime(() => fn(msg, _sender)) : fn(msg, _sender))
     .then((result) => sendResponse({ ok: true, result }))
     .catch((err) => sendResponse({ ok: false, error: String(err?.message || err) }));
   return true; // keep the channel open for the async reply
@@ -156,6 +168,16 @@ async function collectDew() {
   return { coins: total, left: left - 1 };
 }
 
+/** Everything on the farm and in the kitchen. The rules live in lib/farm.js; this pays and saves. */
+async function farmAction(msg) {
+  const { session, coins, farm, level } = await loadAll();
+  if (level < farmRules.FARM_LEVEL) throw new Error(`The farm opens at garden level ${farmRules.FARM_LEVEL}. Grow a few flowers first!`);
+  if (session?.kind === 'focus') throw new Error('The farm and kitchen can wait until your plant blooms.');
+  const result = farmRules[msg.type](farm, msg, { coins, level, today: dayKey(Date.now()), id: `a${newSeed().toString(36)}` });
+  await chrome.storage.local.set({ farm, ...(result.cost ? { coins: coins - result.cost } : {}) });
+  return result;
+}
+
 /** Spend coins on a seed, pot or pet. A new seed or pot is also picked for the next session. */
 async function buy({ kind, id }) {
   const { coins, unlocked, choice, pets, slots } = await loadAll();
@@ -208,7 +230,7 @@ async function dismissResult() {
 
 /** Called when the timer runs out (alarm) or on startup if it ran out while Chrome was closed. */
 async function finishPhase() {
-  const { session, history, settings, cycle, coins, pets } = await loadAll();
+  const { session, history, settings, cycle, coins, pets, farm } = await loadAll();
   if (!session) {
     await endPhaseCleanup();
     return;
@@ -221,9 +243,16 @@ async function finishPhase() {
     const levelBefore = levelInfo(grownBefore.length);
     const levelAfter = levelInfo(grownBefore.length + 1);
     const bloomedAt = Math.min(now, session.endsAt);
-    const reward = bloomReward({ minutes: session.minutes, firstToday, pets: helpersOf(pets), date: new Date(bloomedAt) });
+    const farmOpen = levelBefore.level >= farmRules.FARM_LEVEL;
+    const farmPerks = farmOpen ? {
+      food: farm.boosts.map((b) => ({ kind: b.kind, v: b.v, label: farmRules.recipeById(b.recipe)?.name || 'Tasty food' })),
+      mood: farmRules.moodFor(farmRules.happyNow(farm.happy, dayKey(now))),
+    } : {};
+    const petBoost = farmOpen ? farmRules.boostOf(farm, 'petxp') : 0;
+    const farmNews = farmOpen ? farmRules.growFarm(farm, session.minutes) : null; // crops and animals grow while you focus
+    const reward = bloomReward({ minutes: session.minutes, firstToday, pets: helpersOf(pets), date: new Date(bloomedAt), ...farmPerks });
     const earned = reward.coins;
-    const grew = addPetXp(pets, session.minutes); // pets learn from every minute they helped
+    const grew = addPetXp(pets, session.minutes, petBoost); // pets learn from every minute they helped
     history.push({
       id: session.id,
       species: session.species,
@@ -246,6 +275,7 @@ async function finishPhase() {
       cycle: long ? 0 : nextCycle,
       coins: coins + earned,
       pets: grew.pets,
+      ...(farmOpen ? { farm } : {}),
       lastResult: {
         status: 'grown',
         id: session.id,
@@ -260,6 +290,8 @@ async function finishPhase() {
         newPlot: leveled && plotsFor(levelAfter.level) > plotsFor(levelBefore.level),
         newSlot: leveled && petSlotsFor(levelAfter.level) > petSlotsFor(levelBefore.level),
         petUps: grew.ups,
+        farm: farmNews,
+        farmOpened: !farmOpen && levelAfter.level >= farmRules.FARM_LEVEL,
         at: now,
       },
     });
@@ -535,19 +567,37 @@ async function backToWork({ canGoBack }, sender) {
   const tab = sender?.tab;
   if (!tab) return 'none';
   const { napped = [], prev = {} } = await chrome.storage.session.get(['napped', 'prev']);
-  const wasNapped = napped.includes(tab.id);
-  if (!wasNapped && canGoBack) return 'back';
-  let target = prev[tab.windowId];
+  let keep = napped.includes(tab.id);
+  // Never go "back" to another blocked site: it would only fall asleep too.
+  const { settings } = await loadAll();
+  const awake = async (x) => !(x.url || '').startsWith(BLOCKED_PAGE) && !(await shouldNap(x.url, settings));
+  if (!keep && canGoBack) {
+    // Look at where "back" leads. If that's a blocked site as well (or Chrome won't go back), the tab
+    // stays, asleep, and we carry on below. Only a brand-new tab with no history gets closed.
+    keep = true;
+    const went = await chrome.tabs.goBack(tab.id).then(() => true, () => false);
+    for (let i = 0; went && i < 8; i++) {
+      await sleep(250);
+      const now = await chrome.tabs.get(tab.id).catch(() => null);
+      if (!now || (await awake({ url: now.pendingUrl || now.url }))) return 'back';
+      if (now.url !== tab.url && now.status === 'complete') break;
+    }
+    const { session } = await loadAll();
+    await napIfBlocked(await chrome.tabs.get(tab.id).catch(() => null), session);
+  }
+  const target = prev[tab.windowId];
   const t = target !== undefined && target !== tab.id ? await chrome.tabs.get(target).catch(() => null) : null;
-  if (t && !(t.url || '').startsWith(BLOCKED_PAGE)) await chrome.tabs.update(t.id, { active: true });
+  if (t && (await awake(t))) await chrome.tabs.update(t.id, { active: true });
   else {
     // No earlier tab to go back to: pick the nearest tab that isn't napping, or open a new one.
-    const others = (await chrome.tabs.query({ windowId: tab.windowId })).filter((x) => x.id !== tab.id && !(x.url || '').startsWith(BLOCKED_PAGE));
-    const near = others.sort((a, b) => Math.abs(a.index - tab.index) - Math.abs(b.index - tab.index))[0];
+    const others = (await chrome.tabs.query({ windowId: tab.windowId })).filter((x) => x.id !== tab.id);
+    others.sort((a, b) => Math.abs(a.index - tab.index) - Math.abs(b.index - tab.index));
+    let near = null;
+    for (const x of others) if (!near && (await awake(x))) near = x;
     if (near) await chrome.tabs.update(near.id, { active: true });
     else await chrome.tabs.create({ windowId: tab.windowId, active: true });
   }
-  if (!wasNapped) await chrome.tabs.remove(tab.id).catch(() => {});
+  if (!keep) await chrome.tabs.remove(tab.id).catch(() => {});
   return 'switched';
 }
 

@@ -33,7 +33,7 @@ $('safe-remove').href = chrome.runtime.getURL('garden.html#remove');
 // back to the tab you were on. If you just opened a blocked site, you go back a page instead.
 $('back').addEventListener('click', async () => {
   const res = await chrome.runtime.sendMessage({ type: 'backToWork', canGoBack: history.length > 1 }).catch(() => null);
-  if (res?.result === 'back' || !res?.ok) history.back();
+  if (!res?.ok) history.back();
 });
 
 function render() {

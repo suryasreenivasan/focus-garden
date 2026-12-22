@@ -1,5 +1,5 @@
 """Minimal Chrome DevTools Protocol client (stdlib only) for testing the extension in Edge."""
-import base64, json, os, socket, struct, subprocess, sys, time, urllib.request
+import base64, json, os, shutil, socket, struct, subprocess, sys, time, urllib.request
 
 EDGE = os.environ.get("BROWSER", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
@@ -115,3 +115,20 @@ def launch(ext, profile, headless=True):
         subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
         time.sleep(2)
     raise RuntimeError("edge did not start")
+
+
+def close(proc, ws_url, profile):
+    """Shut the test browser down and delete its profile. Edge may relaunch itself under another process id,
+    so killing `proc` alone can leave the real browser running: ask the browser itself to close first."""
+    try:
+        CDP(ws_url).send("Browser.close", timeout=5)
+    except Exception:
+        pass  # already gone, or closed before it could answer
+    time.sleep(1)
+    subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+    for _ in range(10):
+        shutil.rmtree(profile, ignore_errors=True)
+        if not os.path.exists(profile):
+            return
+        time.sleep(0.5)
+    print("  note: could not delete the test profile", profile)

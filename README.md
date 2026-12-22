@@ -40,6 +40,8 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 - **7 plants to collect:** daisy, tulip, sunflower, cactus, fern, strawberry and a cherry blossom tree. Every plant is drawn in code from a random seed, so no two look exactly the same.
 - **8 pots** with little faces, from terracotta to polka dot and golden. Buy them in the shop.
 - **8 pets** to adopt (Mochi Bunny, Lil Frog, Cloud Puff, Wish Star and more). Each has a **boost**: Mochi Bunny adds coins to every bloom, Puffy Chick helps in the morning, Berry Cat in the evening, Lil Frog sometimes doubles your coins, and Bumble Bun and Wish Star make rare plants more likely. Equip up to 3 (slots open at levels 1, 3 and 5). Pets level up from the focus minutes they help with, which makes their boosts stronger. They wander your garden, and tapping one shows its boost. Boosts only change coins, never your timer or your block list.
+- **A little farm** (opens at level 2): grow 12 crops and raise chickens, fish, cows, sheep and pigs. Everything grows with your focus minutes. Collect eggs and milk, keep up to 3 farm animals as pets on your lawn, or send a grown one to the kitchen for ingredients (it asks first).
+- **A cooking game:** 28 dishes with faces. Chop, mix, stir and cook your way to 3 stars, with a mouse, touch or keyboard. Eating a dish makes your garden happier and gives a boost for your next sessions, like extra coins, faster crops or better odds of rare plants. The kitchen is closed while you focus, so it's a break-time treat.
 - **Rare plants:** any plant can bloom **Golden** (×2 coins) or **Rainbow** (×3), and plants that bloom at night can come out **Moonlit** (×1.5). Collect them in the sticker book.
 - **Your garden:** a full-screen garden in a cozy game style, with a sky that follows your clock: sunrise, a smiling sun by day, a sunset, then a sleepy moon, stars and fireflies at night. Plants grow day and night (you can also keep it always day or always night). Planter plots, butterflies, a level bar, your coins, and buttons for the shop, pets, stickers, journal, music and settings. Press **F** or the corner button for full screen. Garden **levels** go from *Seed Sitter* to *Master Botanist*.
 - **Zoom in on your plots:** tap a plant (or press **Z**) and the camera flies into its plot, with a name card for every plant: what it is, how long you focused, when it bloomed and whether it's rare. Arrows move between plots. Tap a plant and it wiggles, sends up hearts and says hi.
@@ -54,6 +56,11 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 - **Private by design:** no accounts, no analytics, no network requests. See [Privacy](#privacy).
 
 <p align="center"><img src="docs/screenshots/garden.png" width="820" alt="Garden page: a full-screen sunny garden with plots of smiling potted plants, pets on the grass, a level bar, coins, a settings gear, a full-screen button, menu buttons and a big Plant button"></p>
+
+| Barnyard | Kitchen |
+| --- | --- |
+| <img src="docs/screenshots/farm-barnyard.png" alt="The barnyard: Nugget the chicken and Mochi the cow in front of a white fence, with a card to collect, keep as a pet or send to the kitchen"> | <img src="docs/screenshots/kitchen.png" alt="The kitchen cookbook: garden happiness, food boosts, and cards for dishes with faces and the ingredients they need"> |
+| <img src="docs/screenshots/cooking.png" alt="The chopping round: a smiling knife above a lettuce on a cutting board with dashed lines to cut along"> | <img src="docs/screenshots/dish.png" alt="A finished Garden Salad with its stars, its boost, and buttons to eat it now or save it"> |
 
 <p align="center"><img src="docs/screenshots/zoom.png" width="820" alt="Zoomed in on plot 1: six big potted plants in a row, each with a wooden name card showing its kind, minutes of focus and date, a plant saying 'I grew in 25 minutes of focus', and pets sitting by the planter"></p>
 
@@ -107,7 +114,7 @@ If you remove Focus Garden from `chrome://extensions` in the middle of a focus s
 
 Focus Garden is a fully offline tool.
 
-- **All data stays in your browser** in `chrome.storage.local`: your settings, block list, session history, coins, unlocked seeds and pots, and your pets. Music files you add are kept in the extension's own IndexedDB storage and never uploaded. You can download it as JSON or delete it from the Settings section at any time. Uninstalling the extension removes it.
+- **All data stays in your browser** in `chrome.storage.local`: your settings, block list, session history, coins, unlocked seeds and pots, your pets, and your farm and food. Music files you add are kept in the extension's own IndexedDB storage and never uploaded. You can download it as JSON or delete it from the Settings section at any time. Uninstalling the extension removes it.
 - **No network requests.** No servers, accounts, analytics, ads, remote fonts or remote code. The calming sounds and garden sounds are synthesized on your computer with the Web Audio API.
 - **It never reads your pages or browsing history.** Blocking uses Chrome's `declarativeNetRequest` rules, so Chrome does the matching itself and the extension never sees which pages you visit. It only touches tabs twice: during a focus session, when you switch to a tab that's already open on a blocked site, it reloads that one tab so it naps (it can only see the addresses of sites you allowed; other tabs are left alone), and when the session ends it sends its own napping pages back to the address they came from. To make **Back to studying** work, it remembers which tab you had open before, only as Chrome's tab number (never its address), and forgets it when the browser closes.
 
@@ -140,6 +147,7 @@ chrome.storage.local                        ← single source of truth; pages re
 - `lib/catalog.js` lists the seeds, pots, prices and garden levels.
 - `lib/game.js` holds the game rules: plots per level, pet slots, pet boosts and levels, rare plants, the sky by time of day, and the coins for each bloom (with the line-by-line breakdown the popup shows). It has no Chrome calls, so the tests can check it with fixed random numbers.
 - `lib/squishies.js` lists and draws the pets.
+- `lib/farm.js` holds the farm and kitchen rules (crops, animals, recipes, boosts, happiness), also with no Chrome calls. `lib/farm-art.js` draws every crop, animal and dish as SVG. `scripts/farm.js` is the farm and kitchen screens, and `scripts/cooking.js` is the cooking game.
 - `scripts/offscreen.js` is the sound engine: rain, waves, birds, chimes and the fire are built from filtered noise and oscillators. `lib/tracks.js` stores your own music files in IndexedDB.
 - `lib/stats.js` turns the history into streaks, totals and per-day numbers.
 - Blocking uses session rules, which Chrome clears automatically on restart. On startup the worker rebuilds them from storage (or finishes a session whose time ran out while Chrome was closed), so a site can't end up blocked forever.
@@ -150,8 +158,10 @@ No build step and no dependencies. Edit the files, then press the reload icon on
 
 - `dev/preview.html` shows every plant at every growth stage, plus every pot and every pet. Serve the folder (`python -m http.server`) and open `/dev/preview.html`.
 - `dev/make_icons.py` redraws the toolbar icons (needs Python and Pillow).
-- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: the first-run guide and intro, picking and buying seeds, coins and the game rules (boosts, rare plants, plots, the sky), blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the garden's plots and panels, adopting and equipping pets, focus sounds and your own music, allowed music sites, napping tabs coming back, settings and the night sky. It uses only Python's standard library and takes 3 to 5 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
+- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: the first-run guide and intro, picking and buying seeds, coins and the game rules (boosts, rare plants, plots, the sky), blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the garden's plots and panels, adopting and equipping pets, focus sounds and your own music, allowed music sites, napping tabs coming back, settings and the night sky. It uses only Python's standard library and takes 4 to 6 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
 - To debug the service worker, click **service worker** on the extension's card.
+
+- `dev/farm_test.py` checks the farm, the kitchen and the cooking game (it really plays a dish) in under a minute. It can run at the same time as the other test. Add `shots` to re-take the farm and kitchen screenshots.
 
 ## License
 
