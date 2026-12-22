@@ -5,7 +5,7 @@ usage (from the repo root): python dev/e2e_test.py real|granted [shots]
   real    = the extension exactly as shipped (no host access -> plain block rules)
   granted = a copy with host access pre-granted (-> friendly redirect page) + screenshots
 """
-import base64, json, os, shutil, sys, time
+import base64, json, os, shutil, sys, time, traceback
 sys.path.insert(0, os.path.dirname(__file__))
 from cdp import CDP, close as close_browser, launch
 
@@ -58,6 +58,25 @@ try:
     c.send("Runtime.enable", {}, sw_session)
     base = f"chrome-extension://{ext_id}/"
 
+    def shot(s, name, full=False):
+        if not take_shots:
+            return
+        params = {"format": "png"}
+        c.send("Page.bringToFront", {}, s)
+        c.eval(s, "window.focusWas = document.activeElement; focusWas.blur(); 1")  # no keyboard focus ring in the pictures
+        time.sleep(0.5)
+        if name.startswith("popup"):  # as tall as what's in it: make the window small first, because the page is never shorter than that
+            for measure in ("200", "document.documentElement.scrollHeight"):
+                c.send("Emulation.setDeviceMetricsOverride", {"width": 360, "height": c.eval(s, measure), "deviceScaleFactor": 2, "mobile": False}, s)
+                time.sleep(0.4)
+        if full:
+            dims = c.eval(s, "[document.documentElement.scrollWidth, document.documentElement.scrollHeight]")
+            params.update(captureBeyondViewport=True, clip={"x": 0, "y": 0, "width": dims[0], "height": dims[1], "scale": 1})
+        data = c.send("Page.captureScreenshot", params, s)["data"]
+        open(os.path.join(SHOTS, name), "wb").write(base64.b64decode(data))
+        c.eval(s, "focusWas.focus({preventScroll: true}); 1")
+        print("  saved", name)
+
     # welcome tab opened on install? (give a busy machine a few seconds)
     for _ in range(20):
         time.sleep(0.5)
@@ -70,6 +89,21 @@ try:
     welcome = next(t["targetId"] for t in c.send("Target.getTargets")["targetInfos"] if t["type"] == "page" and t["url"].endswith("garden.html#welcome"))
     ws_ = c.send("Target.attachToTarget", {"targetId": welcome, "flatten": True})["sessionId"]
     c.send("Runtime.enable", {}, ws_)
+    for _ in range(60):  # the tab can show up in the list before its page has loaded
+        try:
+            if c.eval(ws_, "document.readyState === 'complete' && !!document.getElementById('welcome')"):
+                break
+        except RuntimeError:
+            pass
+        time.sleep(0.25)
+    if take_shots:  # step 1 of the guide, before the checks walk through it
+        c.send("Emulation.setDeviceMetricsOverride", {"width": 1280, "height": 800, "deviceScaleFactor": 2, "mobile": False}, ws_)
+        c.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "light"}]}, ws_)
+        c.eval(ws_, "(async () => { for (let i = 0; i < 40 && !document.getElementById('welcome').open; i++) await new Promise(r => setTimeout(r, 100)); })()")
+        time.sleep(1.5)
+        shot(ws_, "welcome-guide.png")
+        c.send("Emulation.setEmulatedMedia", {"features": []}, ws_)
+        c.send("Emulation.clearDeviceMetricsOverride", {}, ws_)
     tour = c.eval(ws_, """(async () => { for (let i = 0; i < 40 && !document.getElementById('welcome').open; i++) await new Promise(r => setTimeout(r, 100));
       const vis = () => [...document.querySelectorAll('.tour-page')].findIndex(p => !p.hidden);
       const out = {open: document.getElementById('welcome').open, first: vis(), title: document.getElementById('welcome-title').textContent};
@@ -111,23 +145,6 @@ try:
             except Exception:
                 pass
             time.sleep(0.3)
-
-    def shot(s, name, full=False):
-        if not take_shots:
-            return
-        params = {"format": "png"}
-        c.send("Page.bringToFront", {}, s)
-        time.sleep(0.5)
-        if name.startswith("popup"):
-            hgt = c.eval(s, "document.documentElement.scrollHeight")
-            c.send("Emulation.setDeviceMetricsOverride", {"width": 360, "height": hgt, "deviceScaleFactor": 2, "mobile": False}, s)
-            time.sleep(0.4)
-        if full:
-            dims = c.eval(s, "[document.documentElement.scrollWidth, document.documentElement.scrollHeight]")
-            params.update(captureBeyondViewport=True, clip={"x": 0, "y": 0, "width": dims[0], "height": dims[1], "scale": 1})
-        data = c.send("Page.captureScreenshot", params, s)["data"]
-        open(os.path.join(SHOTS, name), "wb").write(base64.b64decode(data))
-        print("  saved", name)
 
     def errors():
         out = []
@@ -433,6 +450,7 @@ try:
         check(panel("pets"), "Pets button opens the pets panel")
         check(q("document.querySelectorAll('#pet-slots .pet-slot.filled').length") == 3, "3 pet slots in use at level 5")
         q("document.querySelector('[data-adopt=bunny]').click()"); time.sleep(1)
+        check(q("(() => { const r = document.querySelector('.toast.pink')?.getBoundingClientRect(); return !!r && r.top > 60 && r.height < 70; })()"), "a message says the new pet joined your garden")
         st = q("chrome.storage.local.get(['coins','pets'])")
         check(st["coins"] == 0 and "bunny" in st["pets"]["owned"] and "bunny" not in st["pets"]["equipped"], "adopting Mochi Bunny spends 35 coins (slots full, so it waits)")
         check(q("document.querySelector('[data-adopt=star]') === null"), "Wish Star can't be adopted with 0 coins")
@@ -443,6 +461,8 @@ try:
         st = q("chrome.storage.local.get('pets').then(d => d.pets)")
         check(sorted(st["equipped"]) == ["bunny", "chick", "frog"], f"unequip Cloud Puff, equip Mochi Bunny ({st['equipped']})")
         check(q("!!document.querySelector('#pet-lane .pet[data-pet=bunny]') && !document.querySelector('#pet-lane .pet[data-pet=cloud]')"), "the bunny walks into the garden")
+        spots = q("[...document.querySelectorAll('#pet-lane .pet')].map(p => parseFloat(p.style.left)).sort((a, b) => a - b)")
+        check(len(spots) == 3 and min(b - a for a, b in zip(spots, spots[1:])) > 14, f"and finds a spot of its own instead of standing on another pet ({spots})")
         shot(g, "pets.png")
         close("pets")
         q("document.querySelector('#pet-lane .pet[data-pet=bunny]').click(); 1"); time.sleep(0.4)
@@ -452,6 +472,9 @@ try:
         check(q("!document.getElementById('closeup').hidden && document.getElementById('garden').classList.contains('zoomed')"), "tapping a plant zooms in on its plot")
         check(q("document.querySelectorAll('#cu-plants .cu-slot').length") == 6 and q("document.getElementById('cu-title').textContent") == "Plot 1", "the close-up shows all 6 spots of plot 1")
         check(q("document.querySelector('#cu-plants .cu-slot[data-id] .say') !== null"), "the tapped plant says hi")
+        moved = q("""(() => { const s = document.querySelector('#cu-plants .say'); const low = () => s.getBoundingClientRect().bottom; const was = low(); const text = s.textContent;
+          s.textContent = 'A much longer line, which needs two or three rows to fit in here.'; const now = low(); s.textContent = text; return Math.abs(now - was); })()""")
+        check(moved < 1, f"a longer line grows upwards, not down over the plant's face ({moved})")
         cards = q("[...document.querySelectorAll('#cu-plants .cu-card strong')].map(x => x.textContent)")
         check(all(cards) and len(cards) == 6, f"every spot has a name card ({cards})")
         shot(g, "zoom.png")
@@ -619,8 +642,12 @@ try:
 
     errs = errors()
     check(not errs, "no console errors or uncaught exceptions" + ("" if not errs else f": {errs}"))
+except Exception:
+    traceback.print_exc()
+    fails.append("the test stopped early")
 finally:
     close_browser(proc, ws, prof)
     if ext != SRC:
         shutil.rmtree(ext, ignore_errors=True)
     print("\nFAILURES:", fails if fails else "none")
+    sys.exit(bool(fails))

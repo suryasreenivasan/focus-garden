@@ -8,9 +8,15 @@
 .world h1:focus, .place h2:focus { outline: none; }
 .place { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
 
-.world { --wheat: #f7dc86; --wheat-2: #e3bd58; --lit: #ffe9b8; --pond: #8fd6f2; }
-.world[data-sky='dusk'] { --wheat: #e2b76c; --wheat-2: #c79a50; --lit: #ffe08a; --pond: #9fa8dc; }
-.world[data-sky='night'] { --wheat: #6d6a55; --wheat-2: #57543f; --lit: #ffe27a; --pond: #4a62a0; }
+.world {
+  --wheat: #f7dc86; --wheat-2: #e3bd58; --lit: #ffe9b8; --lamp: transparent; --pond: #8fd6f2; --barn: #e8604f; --barn-2: #c94a3b;
+  --trim: #fff6ea; --roof: #ff8f80; --silo: #cfdbe6; --silo-2: #8fb9e0; --hay: #ffd766; --coop: #ffcf9e;
+}
+/* The farm lies in golden countryside: a peachy horizon and sunnier grass. */
+.world[data-place='farm'][data-sky='day'] { --sky-top: #7ec8ff; --sky-bottom: #ffeec6; --hill-far: #cdeaa6; --grass: #a9da7c; --tree: #82ca74; }
+.world[data-sky='dawn'] { --lit: #ffe08a; --lamp: rgba(255, 224, 138, 0.2); --trim: #fff0e2; }
+.world[data-sky='dusk'] { --wheat: #e2b76c; --wheat-2: #c79a50; --lit: #ffe08a; --lamp: rgba(255, 224, 138, 0.26); --pond: #9fa8dc; --barn: #d9564c; --barn-2: #b54240; --trim: #fbe3d3; --silo: #bcc3dc; --silo-2: #7f94c6; --hay: #f1c05f; --coop: #f0b98d; }
+.world[data-sky='night'] { --wheat: #6d6a55; --wheat-2: #57543f; --lit: #ffe27a; --lamp: rgba(255, 226, 122, 0.24); --pond: #4a62a0; --barn: #a8444c; --barn-2: #833343; --trim: #dccfd9; --roof: #b8606a; --silo: #8d99bb; --silo-2: #566fa3; --hay: #bf9a57; --coop: #b98d76; }
 
 /* ---------- the travel sign, the walk and the "what next" note ---------- */
 .travel { position: absolute; z-index: 20; right: 16px; top: 50%; transform: translateY(-44%); display: flex; flex-direction: column; gap: 14px; }
@@ -37,13 +43,35 @@
   53% { clip-path: circle(125% at 4% 50%); } 100% { clip-path: circle(0 at 4% 50%); }
 }
 
+/* The column under the sky sign: the timer (on the farm and in the kitchen), what to do next, and news. */
+.hud-mid {
+  position: absolute; z-index: 30; top: 84px; left: 0; right: 0; pointer-events: none;
+  display: grid; justify-items: center; align-content: start; gap: 11px;
+}
+.hud-mid > :is(.next-step, .timer-chip) { pointer-events: auto; }
+.hud-mid .toasts { position: static; transform: none; }
+.hud-mid .timer-chip { box-sizing: border-box; height: auto; max-width: min(640px, 100%); padding: 6px 20px 7px 10px; gap: 12px; border-radius: 20px; }
+.hud-mid .timer-text { flex: none; }
+.hud-mid .timer-chip:not(.break) #timer-label { display: none; } /* the note says what's growing */
+.timer-note { padding-left: 14px; border-left: 2.5px dashed rgba(59, 42, 34, 0.28); font-weight: 750; font-size: 0.86rem; line-height: 1.35; text-wrap: balance; }
+.timer-note strong { display: block; }
+/* The kitchen has a window to show the sky, and a running timer takes the sky sign's place on the farm. */
+@media (max-width: 1179px) { .timer-note strong { display: none; } } /* the last line, "come back when…", matters most */
+@media (min-width: 1000px) and (max-width: 1179px) {
+  .world[data-place='kitchen'] .sky-chip { display: none; }
+  .world[data-place='kitchen'] .hud-mid { top: 15px; left: 300px; right: 380px; }
+}
+@media (min-width: 1180px) {
+  .world:is([data-place='kitchen'], .timing[data-place='farm']) .sky-chip { display: none; }
+  .world:is([data-place='kitchen'], .timing[data-place='farm']) .hud-mid { top: 15px; }
+  .world:is([data-place='kitchen'], .timing[data-place='farm']) .hud-mid > * { max-width: min(640px, calc(100vw - 784px)); }
+}
 .next-step {
-  position: absolute; z-index: 19; top: 84px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 8px; padding: 4px 14px 5px 8px; cursor: pointer; white-space: nowrap;
   border: 3px solid var(--ol); border-radius: 16px; background: linear-gradient(#fffbe0, #ffe7a3); box-shadow: 0 4px 0 var(--ol);
   color: var(--ol); font: 900 0.9rem/1.2 var(--font-game);
 }
-.next-step[hidden], .farm-wait[hidden] { display: none; }
+.next-step[hidden], .timer-chip[hidden] { display: none; }
 .next-step:hover { filter: brightness(1.04); translate: 0 -1px; }
 .next-step svg { width: 32px; height: 32px; flex: none; }
 .next-step b { font-size: 1.1rem; }
@@ -51,12 +79,6 @@
 .travel { transition: opacity 0.4s ease; }
 .world.zoomed .travel { opacity: 0; visibility: hidden; }
 @media (min-width: 1180px) { .sky-chip { position: absolute; left: 50%; translate: -50%; } } /* in the middle, whatever buttons a place has */
-.world:has(> :is(.next-step, .farm-wait):not([hidden])) .toasts { top: 144px; }
-.farm-wait {
-  position: absolute; z-index: 19; top: 88px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(620px, 80vw);
-  margin: 0; padding: 7px 16px 8px; text-align: center; border-radius: 14px; border: 3px solid var(--ol); background: #e6fcdc;
-  box-shadow: 0 4px 0 var(--ol); color: #31522b; font-weight: 800; font-size: 0.9rem;
-}
 
 .got-float { position: absolute; z-index: 40; display: flex; align-items: center; gap: 2px; pointer-events: none; translate: -50%; animation: got-float 1.3s cubic-bezier(0.2, 0.8, 0.4, 1) both; }
 .got-float .food-item { width: 44px; }
@@ -64,6 +86,35 @@
 @keyframes got-float {
   from { transform: translateY(20px) scale(0.5); opacity: 0; } 25% { transform: translateY(-14px) scale(1.15); opacity: 1; }
   75% { opacity: 1; } to { transform: translateY(-74px); opacity: 0; }
+}
+
+/* ---------- the beehive in the garden ----------
+   It stands on the grass by the fence, wherever the scene puts that on this screen. */
+.hive {
+  all: unset; position: absolute; z-index: 1; right: 124px; bottom: calc(max(28.5vw, 53.4vh) - 46px); width: clamp(62px, 10.5vh, 92px);
+  cursor: pointer; border-radius: 18px; transition: transform 0.15s ease, opacity 0.3s ease;
+}
+.hive[hidden] { display: none; }
+.hive > svg { display: block; width: 100%; transform-origin: 50% 96%; }
+.hive:hover { transform: translateY(-2px); }
+.hive:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.hive.squished > svg { animation: squish 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.hive i { position: absolute; left: 38%; top: 52%; width: 27%; animation: bee-a 9s ease-in-out infinite; }
+.hive i + i { animation: bee-b 11s ease-in-out -4s infinite; }
+.bee { display: block; width: 100%; }
+.bee-wings { transform-origin: 17px 14px; animation: flutter 0.16s linear infinite alternate; }
+.world[data-sky='night'] .hive i { display: none; } /* the bees are asleep inside */
+.world.zoomed .hive { opacity: 0; visibility: hidden; }
+@keyframes flutter { to { transform: scaleY(0.6); } }
+@keyframes bee-a {
+  0%, 100% { transform: translate(0, 0) scale(0.5); opacity: 0; } 6% { opacity: 1; transform: translate(-60%, -40%); } 25% { transform: translate(-260%, -150%) rotate(8deg); }
+  40% { transform: translate(-390%, 20%) rotate(-6deg); } 41% { transform: translate(-390%, 20%) scaleX(-1); } 66% { transform: translate(-170%, 90%) scaleX(-1) rotate(8deg); }
+  90% { transform: translate(-30%, 10%) scaleX(-1); opacity: 1; } 96% { opacity: 0; transform: translate(0, 0) scale(-0.5, 0.5); }
+}
+@keyframes bee-b {
+  0%, 100% { transform: translate(0, 0) scale(0.5); opacity: 0; } 6% { opacity: 1; transform: translate(-40%, -90%); } 30% { transform: translate(-160%, -290%) rotate(-8deg); }
+  50% { transform: translate(-40%, -330%) scaleX(-1); } 72% { transform: translate(120%, -190%) scaleX(-1) rotate(10deg); } 73% { transform: translate(120%, -190%); }
+  92% { transform: translate(20%, -20%); opacity: 1; } 97% { opacity: 0; transform: translate(0, 0) scale(0.5); }
 }
 
 /* ---------- the farm ---------- */
@@ -75,6 +126,14 @@
 }
 .farm-scene [data-home].here { opacity: 1; transform: none; }
 .farm-scene .blades { transform-origin: 944px 156px; animation: spin 16s linear infinite; }
+
+/* A warm glow in the sky around the sun, behind the hills and the barn. */
+.farm-place::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at var(--arc-x, 62%) var(--arc-y, 25%), rgba(255, 226, 130, 0.5), transparent 32%);
+}
+.world[data-sky='dusk'] .farm-place::before, .world[data-sky='dawn'] .farm-place::before { background: radial-gradient(circle at var(--arc-x, 62%) var(--arc-y, 25%), rgba(255, 190, 110, 0.55), transparent 44%); }
+.world[data-sky='night'] .farm-place::before { opacity: 0.2; }
 
 .pasture { list-style: none; margin: 0; padding: 0; position: absolute; left: 118px; right: 118px; bottom: calc(var(--dock) + var(--field) + 12px); height: 0; }
 .roamer {
@@ -178,9 +237,6 @@
 .cc-bar i { display: block; height: 100%; background: linear-gradient(#a5ee86, #48b941); }
 .cc-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .cc-acts .food-item { width: 20px; }
-/* While a plant grows, the dock tucks away and the timer takes its place. */
-.world.growing .farm-place { --dock: 96px; }
-.world.growing .dock { display: none; }
 
 /* ---------- the kitchen ----------
    Everything in the room is placed in --u units, so it keeps its shape on any screen. */
@@ -224,6 +280,8 @@
   color: var(--ol); font: 900 max(12px, 1em)/1.2 var(--font-game); white-space: nowrap;
 }
 .kit .k-window { left: calc(var(--u) * 24.5); bottom: calc(var(--u) * 33); width: calc(var(--u) * 21); }
+.k-flower { left: calc(var(--u) * 26.6); bottom: calc(var(--u) * 35.7); width: calc(var(--u) * 5.6); }
+.kit .k-flower .plant { width: 100%; height: auto; }
 .k-sun { fill: #ffd25e; }
 .world[data-sky='night'] .k-sun { fill: #fff4c2; }
 
@@ -234,8 +292,10 @@
 .k-board h3 { margin: 0 0 0.3em; text-align: center; font: 900 max(13px, 1.25em)/1.2 var(--font-game); color: #ffeeb0; }
 .k-board ul { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(var(--u) * 0.35); }
 .k-board button { display: flex; align-items: center; gap: 0.5em; width: 100%; padding: 0.15em 0.4em; border-radius: 10px; font: 800 max(12px, 1em)/1.15 var(--font); }
-.k-board button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
-.k-board button:disabled { cursor: default; }
+.k-board button:hover { background: rgba(255, 255, 255, 0.16); }
+.k-board [aria-disabled] { opacity: 0.8; }
+.cook-wait { margin: 0 0 14px; padding: 9px 16px 10px; border-radius: 14px; border: 3px solid var(--ol); background: #e6fcdc; color: #31522b; font-weight: 800; text-align: center; max-width: none; }
+.cook-wait[hidden] { display: none; }
 .k-board .dish { width: calc(var(--u) * 3.7); flex: none; }
 .k-board em { padding: 0 0.4em; border-radius: 6px; background: #ff7fa6; font: 900 0.8em/1.3 var(--font-game); }
 .k-board .none { padding: 1em 0.4em; text-align: center; font-weight: 700; font-size: max(12px, 1em); }
@@ -247,13 +307,26 @@
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 1.2); box-sizing: border-box; border-radius: 6px;
   border: 3px solid var(--ol); background: linear-gradient(#d99a66, #b97a50);
 }
-.k-jar { position: relative; width: calc(var(--u) * 4.3); }
+.kit .k-jar { position: relative; display: block; width: calc(var(--u) * 4.3); }
+.kit .k-jar:is(:hover, :focus-visible) { z-index: 2; }
+.k-jar .food-item { transform-origin: 50% 90%; transition: transform 0.2s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.k-jar:is(:hover, :focus-visible) .food-item { transform: translateY(-10%) scale(1.2) rotate(-7deg); }
+.k-jar:active .food-item { transform: scale(0.94); }
+.k-tag {
+  position: absolute; left: 50%; bottom: calc(100% + 0.55em); translate: -50%; padding: 0.15em 0.7em 0.25em; border-radius: 0.7em; border: 2.5px solid var(--ol); background: #fffdf8; color: var(--ol);
+  font: 900 max(13px, 1em)/1.2 var(--font-game); white-space: nowrap; pointer-events: none; opacity: 0; scale: 0.6; transform-origin: 50% 100%; transition: opacity 0.12s ease, scale 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.k-jar:is(:hover, :focus-visible) .k-tag { opacity: 1; scale: 1; }
+.k-tag small { margin-left: 0.5em; font: 800 0.86em/1 var(--font); color: #8a5a48; }
+.k-jar.out .food-item { filter: grayscale(0.75) opacity(0.38); }
+.k-jar.out:is(:hover, :focus-visible) .food-item { filter: grayscale(0.3) opacity(0.85); }
+.k-shelves .k-label { position: absolute; left: 50%; top: calc(100% + 0.5em); translate: -50%; }
+.k-shelves .k-label:hover { background: #fff; }
 .k-jar b {
   position: absolute; right: -2px; bottom: -4px; z-index: 1; min-width: 1.2em; padding: 0.1em 0.25em; text-align: center; border-radius: 0.6em;
   border: 2px solid var(--ol); background: #fff8e8; color: var(--ol); font: 900 max(11px, 0.85em)/1.1 var(--font-game);
 }
-.k-jar.more { align-self: center; font: 900 max(13px, 1.2em)/1 var(--font-game); color: #7a5540; text-align: center; }
-.k-empty { margin: auto; text-align: center; font-weight: 800; font-size: max(12px, 1em); color: #7a5540; }
+.kit .k-jar.more { align-self: center; font: 900 max(13px, 1.2em)/1 var(--font-game); color: #7a5540; text-align: center; }
 
 .k-fridge { left: calc(var(--u) * 10); bottom: calc(var(--u) * 11); width: calc(var(--u) * 13); }
 .k-fridge .k-label { position: absolute; left: 50%; bottom: 6%; translate: -50% 60%; }
@@ -290,6 +363,10 @@
   color: #6e5548; font: 900 max(12px, 1em)/1.3 var(--font-game);
 }
 .k-chef { left: calc(var(--u) * 28); bottom: calc(var(--u) * 3); width: calc(var(--u) * 11); }
+.k-chef[hidden] { display: none; }
+.k-chef button { position: relative; display: block; width: 100%; border-radius: 18px; transition: transform 0.15s ease; }
+.k-chef button:hover { transform: translateY(-3px); }
+.k-chef .bubble { z-index: 5; margin: 0; bottom: calc(100% + var(--u) * 3.4); max-width: 230px; font: 800 max(13px, 1.02em)/1.3 var(--font); }
 .k-chef-body { display: block; transform-origin: 50% 95%; animation: idle-bob 2.8s ease-in-out infinite; }
 .kit .k-hat { position: absolute; z-index: 1; left: 24%; top: -20%; width: 52%; rotate: -5deg; }
 .kit .k-hat.baby { top: 6%; left: 28%; width: 42%; }
@@ -302,12 +379,17 @@
   .travel .menu-btn { width: 54px; height: 54px; font-size: 0.62rem; }
   .travel .menu-btn svg { width: 26px; height: 26px; }
   .travel [aria-current] { outline-width: 3px; box-shadow: 0 0 0 5px var(--ol); }
-  .next-step, .farm-wait { top: 150px; font-size: 0.8rem; }
+  .hud-mid { top: 150px; }
+  .next-step, .timer-note { font-size: 0.8rem; }
+  .hud-mid .timer-chip { padding: 5px 14px 6px 8px; gap: 9px; }
   .farm-place { --dock: 150px; }
   .world[data-place='farm'] .side-menu { bottom: auto; top: 150px; left: 10px; transform: none; width: auto; }
-  .world[data-place='farm'] :is(.next-step, .farm-wait) { top: 212px; }
+  .world[data-place='farm'] .hud-mid { left: 220px; right: 10px; } /* next to the buttons */
+  .world[data-place='kitchen'] .hud-mid { top: auto; bottom: 88px; } /* on the floor, clear of the pot and the menu */
   .world[data-place='kitchen'] .side-menu { bottom: 14px; }
+  .k-board li:nth-child(n + 3) { display: none; }
   .pasture { left: 40px; right: 40px; }
+  .roamer { width: clamp(50px, 9.4vh, 84px); }
   .dock { width: calc(100vw - 16px); }
   .field { max-width: calc(100vw - 16px); padding: 9px; }
   .patch { grid-template-columns: repeat(var(--cols), minmax(0, 92px)); gap: 6px; width: min(calc(100vw - 42px), 600px); justify-content: center; }
@@ -325,14 +407,29 @@
   .kit { left: 0; transform: none; bottom: 96px; }
   .k-floor { width: calc(var(--u) * 100); min-width: 100%; height: calc(var(--u) * 15 + 96px); }
 }
-@media (max-width: 860px) { .world:has(> :is(.next-step, .farm-wait):not([hidden])) .toasts { top: 200px; } }
 @media (max-width: 600px) {
   .farm-place { --rows: var(--rows-4); --tile: clamp(58px, 10vh, 88px); }
   .patch { grid-template-columns: repeat(min(4, var(--cols)), minmax(0, 92px)); }
   #open-help, #fullscreen { display: none; }
   .player h1 { font-size: 0.86rem; }
+  .world[data-place='farm'] .hud-mid { left: 172px; }
+  #farm-msg { white-space: normal; font-size: 0.76rem; line-height: 1.15; }
+  .dock-top { height: 32px; }
+}
+@media (max-width: 860px) and (max-height: 760px) { .hive { display: none; } }
+@media (min-width: 700px) and (max-width: 860px) and (max-height: 650px) { /* short windows: two shelves, clear of the signs */
+  .k-shelves { bottom: calc(var(--u) * 22.5); }
+  .k-shelf:nth-child(3) { display: none; }
+}
+@media (max-width: 540px) { /* only the picture and the level fit */
+  .player h1, .player .xp-bar { display: none; }
+  .player { padding-right: 9px; }
+  .avatar { width: 48px; height: 48px; }
+  .hud-right { gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .farm-scene .blades, .k-lights i, .k-steam path, .k-lid, .k-fire, .k-chef-body, .critter-body, .critter-gift { animation: none; }
+  .farm-scene .blades, .k-lights i, .k-steam path, .k-lid, .k-fire, .k-chef-body, .critter-body, .critter-gift, .hive i, .bee-wings { animation: none; }
+  .hive i { translate: -230% -120%; }
+  .hive i + i { translate: 110% -180%; }
   .k-steam path { opacity: 0.6; }
 }

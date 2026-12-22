@@ -1,11 +1,13 @@
 import { loadAll, saveSettings, saveChoice, sendMessage, PRESETS, LIMITS } from '../lib/store.js';
-import { plantSVG, speciesName } from '../lib/plants.js';
+import { plantSVG, potOnlySVG, speciesName } from '../lib/plants.js';
 import { SEEDS, seedById, potById, levelInfo } from '../lib/catalog.js';
 import { computeStats, formatClock, spokenTimeLeft, formatMinutes } from '../lib/stats.js';
 import { coinSVG, esc, burst } from '../lib/ui.js';
 import { squishySVG, squishyById } from '../lib/squishies.js';
 import { SOUNDS, soundById, soundIcon } from '../lib/sounds.js';
 import { listTracks } from '../lib/tracks.js';
+import { FARM_LEVEL, isRipe } from '../lib/farm.js';
+import { itemSVG, dishSVG } from '../lib/farm-art.js';
 import { skyPhase, boostText, petLevel, PET_BOOSTS, VARIANTS } from '../lib/game.js';
 
 const $ = (id) => document.getElementById(id);
@@ -66,7 +68,8 @@ const a = (name) => (/^[aeiou]/i.test(name) ? 'an' : 'a');
 function renderHeader() {
   const grown = state.history.filter((h) => h.status === 'grown').length;
   const lvl = levelInfo(grown);
-  $('coins').innerHTML = `${coinSVG}<span>${state.coins}</span><span class="visually-hidden"> coins</span>`;
+  const short = state.coins < 10000 ? state.coins : `${Math.floor(state.coins / 100) / 10}k`; // a big purse still fits next to the name
+  $('coins').innerHTML = `${coinSVG}<span aria-hidden="true">${short}</span><span class="visually-hidden">${state.coins} coins</span>`;
   $('level').textContent = `Lv ${lvl.level}`;
   $('level').title = `${lvl.title}${lvl.next ? ` · ${lvl.toNext} more plant${lvl.toNext === 1 ? '' : 's'} to level ${lvl.level + 1}` : ''}`;
 }
@@ -399,6 +402,15 @@ function renderFooter() {
     <div><strong>${t.sessions}</strong>plant${t.sessions === 1 ? '' : 's'} today</div>
     <div><strong>${formatMinutes(t.minutes)}</strong>focused today</div>
     <div><strong>${stats.streak}</strong>day streak</div>`;
+  if (state.level < FARM_LEVEL) return;
+  // Once the farm and kitchen are open, the button splits into three.
+  const { patch, animals } = state.farm;
+  const ready = patch.filter(isRipe).length + animals.filter((a) => a.waiting).length;
+  $('visit').classList.add('three');
+  $('open-garden').innerHTML = `${potOnlySVG(state.choice.pot)}Garden`;
+  $('open-farm').innerHTML = `${itemSVG('carrot')}Farm${ready ? `<b class="ready">${ready > 9 ? '9+' : ready}<span class="visually-hidden"> ready to collect</span></b>` : ''}`;
+  $('open-kitchen').innerHTML = `${dishSVG('carrotsoup')}Kitchen`;
+  $('open-farm').hidden = $('open-kitchen').hidden = false;
 }
 
 // ---------- main loop ----------
@@ -547,6 +559,8 @@ async function refresh() {
 }
 
 $('open-garden').addEventListener('click', () => openPage('garden.html'));
+$('open-farm').addEventListener('click', () => openPage('garden.html#farm'));
+$('open-kitchen').addEventListener('click', () => openPage('garden.html#kitchen'));
 buildChips();
 chrome.storage.onChanged.addListener((_c, area) => area === 'local' && refresh());
 refresh();

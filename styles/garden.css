@@ -116,8 +116,8 @@ h3 { font-size: 1.05rem; margin-bottom: 6px; }
 }
 .plots > * { pointer-events: auto; }
 .world[data-sky='night'] .plots::before {
-  content: ''; position: absolute; inset: 30% -4% -18%; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 72%, rgba(255, 236, 170, 0.2), transparent 62%);
+  content: ''; position: absolute; inset: 30% -4% -240px; z-index: -1; pointer-events: none; /* past the bottom of the page, so the light never stops in a line */
+  background: radial-gradient(ellipse at 50% 56%, rgba(255, 236, 170, 0.2), transparent 62%);
 }
 .plot-row { display: flex; justify-content: center; align-items: flex-end; gap: calc(var(--slot) * 1.1); transform-origin: 50% 100%; }
 .plot-row[data-depth='2'] { transform: scale(0.8); }
@@ -380,7 +380,7 @@ h3 { font-size: 1.05rem; margin-bottom: 6px; }
 .toast.rainbow { background: linear-gradient(90deg, #ffd1dc, #fff1b8, #d4f5d9, #d6ecff, #eadcff); }
 .toast.moonlit { background: linear-gradient(#f2f6ff, #cfdcff); }
 .toast.level { background: linear-gradient(#e6fcdc, #b5eda4); }
-.toast.pet { background: linear-gradient(#fff0f5, #ffc9db); }
+.toast.pink { background: linear-gradient(#fff0f5, #ffc9db); }
 .toast.bad, .toast.sad { background: #ffe9e3; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-16px) scale(0.85); } to { opacity: 1; transform: none; } }
 
@@ -454,7 +454,7 @@ dialog.panel::backdrop { background: rgba(30, 20, 45, 0.5); backdrop-filter: blu
 /* Shop and pet cards */
 .shop-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 .shop-grid.seeds, .shop-grid.pots { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-.shop-grid.pets { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.shop-grid.pets { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); padding-top: 8px; }
 .item {
   position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
   padding: 14px 12px; border-radius: 20px; background: var(--tint, #fffaf2); color: #4a3329;
@@ -541,6 +541,11 @@ dialog.panel::backdrop { background: rgba(30, 20, 45, 0.5); backdrop-filter: blu
 .tile-value { font: 900 1.8rem/1.1 var(--font-game); font-variant-numeric: tabular-nums; }
 .tile-label { color: #7a6152; font-size: 0.86rem; font-weight: 800; }
 .tile:first-child .tile-value { color: #e4603f; }
+@media (prefers-color-scheme: dark) {
+  .tile { background: linear-gradient(#43354d, #372a41); color: var(--ink); }
+  .tile-label { color: var(--ink-2); }
+  .tile:first-child .tile-value { color: #ff9d80; }
+}
 .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); border: 2.5px solid var(--ol); }
 .seg button { font: inherit; font-size: 0.85rem; font-weight: 800; color: var(--ink-2); border: 0; background: transparent; padding: 5px 13px; border-radius: 999px; cursor: pointer; }
 .seg button[aria-checked='true'] { background: linear-gradient(var(--t1, #8be27c), var(--t2, #3fb04a)); color: #fff; text-shadow: var(--stroke-sm); }
@@ -770,7 +775,7 @@ button.plot-tag:focus-visible { outline: 3px solid var(--focus-ring); outline-of
   font: 800 0.82rem/1.3 var(--font); color: var(--ol); text-align: center; pointer-events: none; animation: say-in 3.2s ease both;
 }
 .slot .say { bottom: calc(100% + 6px); font-size: 0.74rem; max-width: 160px; }
-.cu-slot .say { bottom: auto; top: -8px; }
+.cu-slot .say { bottom: calc(100% - 28px); }
 .say::after { content: ''; position: absolute; left: 50%; top: 100%; width: 10px; height: 10px; background: #fff; border: 3px solid var(--ol); border-top: 0; border-left: 0; transform: translate(-50%, -5px) rotate(45deg); }
 @keyframes say-in { 0% { opacity: 0; transform: translateX(-50%) scale(0.6); } 8%, 88% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) translateY(-6px); } }
 .heart { position: absolute; z-index: 7; left: 50%; top: 30%; width: 20px; pointer-events: none; animation: heart-up 1.3s ease-out both; }

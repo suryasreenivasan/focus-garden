@@ -14,7 +14,7 @@ body {
 }
 
 .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 0 16px; }
-.brand { font-size: 0.95rem; }
+.brand { font-size: 0.87rem; gap: 6px; white-space: nowrap; }
 .pills { display: flex; gap: 6px; }
 .pill { font-size: 0.82rem; }
 
@@ -153,6 +153,15 @@ main { flex: 1; padding: 0 18px 10px; display: flex; flex-direction: column; ali
 #today { display: flex; justify-content: space-around; font-size: 0.75rem; color: var(--ink-3); text-align: center; }
 #today strong { display: block; font-size: 1rem; color: var(--ink); font-variant-numeric: tabular-nums; }
 .garden-btn { min-height: 36px; font-size: 0.88rem; }
+.garden-btn[hidden] { display: none; }
+.visit { display: grid; }
+.visit.three { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.three .garden-btn { position: relative; gap: 5px; padding: 0.3em 0.4em; }
+.three .garden-btn > svg { width: 24px; height: 24px; flex: none; }
+.garden-btn .ready {
+  position: absolute; top: -8px; right: -5px; min-width: 21px; height: 21px; box-sizing: border-box; padding: 0 5px; border-radius: 999px; border: 2px solid #3b2a22;
+  background: #e3342f; color: #fff; font-size: 0.72rem; font-weight: 900; line-height: 17px; text-align: center;
+}
 
 /* A squishy from your garden keeps you company */
 .buddy { position: absolute; right: -8px; bottom: 2px; width: 54px; pointer-events: none; }
@@ -213,9 +222,9 @@ main { flex: 1; padding: 0 18px 10px; display: flex; flex-direction: column; ali
 /* ---------- v1.2: chunky game touches, settings gear, sky, pet buddy, coin breakdown ---------- */
 body { --ol: #3b2a22; }
 .top { padding-right: 12px; }
-.pills { align-items: center; }
-.pill { border: 2px solid var(--ol); box-shadow: 0 2px 0 var(--ol); background: #fffdf8; color: var(--ol); font-weight: 900; }
-.pill.level { background: linear-gradient(#ffe68a, #f4b52c); }
+.pills { align-items: center; gap: 5px; }
+.pill { padding: 4px 9px 4px 5px; white-space: nowrap; border: 2px solid var(--ol); box-shadow: 0 2px 0 var(--ol); background: #fffdf8; color: var(--ol); font-weight: 900; }
+.pill.level { padding-left: 9px; background: linear-gradient(#ffe68a, #f4b52c); }
 .gear {
   width: 34px; height: 34px; padding: 0; display: grid; place-items: center; cursor: pointer; flex: none;
   border-radius: 11px; border: 2px solid var(--ol); background: linear-gradient(#fff, #e7edf5); box-shadow: 0 3px 0 var(--ol);

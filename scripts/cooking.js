@@ -124,7 +124,8 @@ export function playRecipe({ dialog, recipe, sounds, finish, eat, again }) {
           knife.classList.add('down');
           setTimeout(() => knife.classList.remove('down'), 140);
           lines[cut].className = 'ck-line cut';
-          slices.forEach((el, i) => el.style.setProperty('--shift', `${(i - (cut + 1) / 2) * 7}px`));
+          // Cut pieces slide off to the left. What's still whole stays put under its lines.
+          slices.forEach((el, i) => el.style.setProperty('--shift', `${Math.min(i - cut - 1, 0) * 9}px`));
           cut++;
           lines[cut]?.classList.add('now');
           rest = 0.35;

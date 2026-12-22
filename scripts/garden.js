@@ -2,13 +2,13 @@ import { loadAll, saveSettings, saveChoice, sendMessage, normalizeDomain, origin
 import { plantSVG, potOnlySVG, speciesName, PLANT_DEFS } from '../lib/plants.js';
 import { SEEDS, POTS, levelInfo, legacyPot } from '../lib/catalog.js';
 import { computeStats, lastDays, dayKey, formatMinutes, formatClock } from '../lib/stats.js';
-import { coinSVG, esc } from '../lib/ui.js';
+import { coinSVG, draw, esc, roomiest } from '../lib/ui.js';
 import { SQUISHIES, squishySVG, squishyById } from '../lib/squishies.js';
 import { SOUNDS, soundIcon, MUSIC_SITE_SUGGESTIONS } from '../lib/sounds.js';
 import { listTracks, addTrack, removeTrack } from '../lib/tracks.js';
 import { createAmbience } from '../lib/ambience.js';
 import { FARM_LEVEL, animalById, isGrown } from '../lib/farm.js';
-import { animalSVG, itemSVG, dishSVG } from '../lib/farm-art.js';
+import { animalSVG, itemSVG, dishSVG, hiveSVG, beeSVG } from '../lib/farm-art.js';
 import { initFarm, renderFarm, farmOpen, farmNews, gardenMood } from './farm.js';
 import { initKitchen, renderKitchen, nextStep, find } from './kitchen.js';
 import {
@@ -33,6 +33,7 @@ let celebrated = 0; // the lastResult already celebrated with a toast
 let plotEntries = []; // what's in each open plot, for the close-up view
 let openPlots = 1;
 let place = 'garden'; // where you are: 'garden', 'farm' or 'kitchen'
+let bloomedAway = 0; // flowers that bloomed while you were on the farm or in the kitchen
 if (['#farm', '#kitchen'].includes(location.hash)) $('garden').dataset.place = location.hash.slice(1); // no flash of the garden while loading
 let zoomPlot = null; // the plot shown up close, or null for the whole garden
 let dewOn = new Set(); // plants wearing a dewdrop right now
@@ -157,7 +158,7 @@ function renderSky() {
   const world = $('garden');
   world.dataset.sky = phase;
   world.style.setProperty('--arc-x', `${12 + arc * 76}%`);
-  world.style.setProperty('--arc-y', `${31 - Math.sin(Math.PI * arc) * 15}%`);
+  world.style.setProperty('--arc-y', `${33 - Math.sin(Math.PI * arc) * 7}%`); // low enough to show its face under the notes
   const t = SKY_TEXT[phase];
   const time = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   // The note always answers "do plants grow now?"; a sky that's pinned in Settings says so instead of the time.
@@ -250,7 +251,7 @@ function renderPlots(stats) {
   let html = '';
   for (let row = 2; row >= 0; row--) html += `<div class="plot-row" data-depth="${row}">${plot(row * 2)}${plot(row * 2 + 1)}</div>`;
   $('bed').innerHTML = html;
-  seenIds = new Set(grown.map((h) => h.id));
+  if (firstRender) seenPlants();
 
   const parts = [`${filled}/${capacity} spots filled`];
   parts.push(open < MAX_PLOTS
@@ -259,6 +260,11 @@ function renderPlots(stats) {
   if (resting) parts.push(`${plural(resting, 'older plant')} resting in your journal`);
   $('meadow-foot').textContent = parts.join(' · ');
   $('meadow-foot').title = 'Every plant you grow goes in a plot. Level up to open more plots. When they are all full, your oldest plants move to your journal to make room (nothing is lost).';
+}
+
+/** Plants you've seen don't pop in again. One that blooms while you're on the farm waits until you're back. */
+function seenPlants() {
+  seenIds = new Set(state.history.filter((h) => h.status === 'grown').map((h) => h.id));
 }
 
 function growingSVG() {
@@ -348,7 +354,7 @@ function flyStage(n, reverse) {
 }
 
 async function zoomTo(n, spotId) {
-  if (place !== 'garden') goTo('garden', { instant: true });
+  if (place !== 'garden') goTo('garden', { push: false, instant: true });
   const first = zoomPlot === null;
   zoomPlot = n;
   renderCloseup();
@@ -566,9 +572,22 @@ function petEmote() {
   squish(node);
 }
 
+// ---------- the beehive ----------
+
+$('hive').innerHTML = `${hiveSVG}<i>${beeSVG}</i><i>${beeSVG}</i>`;
+$('hive').addEventListener('click', () => {
+  const honey = state.farm.pantry.honey || 0;
+  squish($('hive'));
+  ambience.buzz();
+  toast(`${itemSVG('honey')}<span>Every flower you grow gives the kitchen <strong>1 honey</strong>. You have ${honey}.</span>`);
+});
+
 // ---------- pets wandering the garden ----------
 
 const petNodes = new Map();
+/** Where the other pets are standing, or walking to. */
+const petSpots = (node) => [...petNodes.values()].filter((x) => x !== node).map((x) => parseFloat(x.style.left));
+const startSpot = () => `${roomiest([25, 54, 83, 40, 69, 11], petSpots())}%`;
 
 function renderPets() {
   const { equipped, xp } = state.pets;
@@ -589,7 +608,7 @@ function renderPets() {
       node.className = 'pet';
       node.dataset.pet = id;
       node.innerHTML = `<span class="pet-tag" aria-hidden="true"></span><span class="pet-body">${squishySVG(id)}</span>`;
-      node.style.left = `${14 + ((i * 29 + 11) % 72)}%`;
+      node.style.left = startSpot();
       $('pet-lane').appendChild(node);
       petNodes.set(id, node);
       node._walk = setTimeout(() => wander(node), 800 + i * 900);
@@ -608,7 +627,7 @@ function renderPets() {
       node.className = 'pet farm-pet';
       node.dataset.farmPet = a.id;
       node.innerHTML = '<span class="pet-tag" aria-hidden="true"></span><span class="pet-body"></span>';
-      node.style.left = `${24 + ((i * 31 + 7) % 60)}%`;
+      node.style.left = startSpot();
       $('pet-lane').appendChild(node);
       petNodes.set(key, node);
       node._walk = setTimeout(() => wander(node), 1200 + i * 1100);
@@ -624,13 +643,15 @@ function renderPets() {
   });
 }
 
-/** Stroll to a random spot, rest a bit, repeat. Pets stand still for people who prefer less motion. */
+/** Stroll to a random spot with some room, rest a bit, repeat. Pets stand still for people who prefer less motion. */
 function wander(node) {
   clearTimeout(node._walk);
   if (reducedMotion.matches || !node.isConnected) return;
   const from = parseFloat(node.style.left) || 50;
-  let to = 8 + Math.random() * 84;
-  if (Math.abs(to - from) < 10) to = from < 50 ? from + 22 : from - 22;
+  const to = roomiest(Array.from({ length: 4 }, () => {
+    const x = 8 + Math.random() * 84;
+    return Math.abs(x - from) < 10 ? (from < 50 ? from + 22 : from - 22) : x;
+  }), petSpots(node));
   const ms = Math.round(Math.abs(to - from) * 150);
   node.classList.toggle('flip', to < from);
   node.classList.add('walking');
@@ -815,18 +836,38 @@ function renderPlace() {
     if (b.dataset.go === place) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
-  $('garden').classList.toggle('has-farm', farmOpen(state));
-  const growing = state.session?.kind === 'focus';
-  const wait = document.querySelector('.farm-wait');
-  wait.hidden = !growing;
-  $('garden').classList.toggle('growing', growing);
-  wait.textContent = place === 'farm' ? 'Your crops and animals grow along with your plant.' : 'The kitchen rests while you focus. See you on your break!';
+  const honey = state.farm.pantry.honey || 0;
+  $('hive').hidden = !farmOpen(state);
+  $('hive').title = `Beehive: every flower you grow gives your kitchen 1 honey. You have ${honey}.`;
+  $('hive').setAttribute('aria-label', $('hive').title);
+  if (place === 'garden') {
+    bloomedAway = 0;
+    seenPlants();
+  }
+  setBadge('badge-garden', bloomedAway, bloomedAway === 1 ? 'new flower' : 'new flowers');
+  // The timer sits by the plant button in the garden, and under the sky sign everywhere else.
+  const spot = $(place === 'garden' ? 'action-bar' : 'hud-mid');
+  if ($('timer-chip').parentElement !== spot) spot.prepend($('timer-chip'));
+  $('garden').classList.toggle('timing', !!state.session);
+  $('timer-note').innerHTML = timerNote();
   const next = nextStep(state, place);
   $('next-step').hidden = !next;
   if (next) {
-    $('next-step').innerHTML = `${next.icon}<span>${esc(next.text)}</span><b aria-hidden="true">→</b>`;
+    draw($('next-step'), `${next.icon}<span>${esc(next.text)}</span><b aria-hidden="true">→</b>`);
     $('next-step').onclick = () => (next.find ? find(next.find) : goTo(next.go));
   }
+}
+
+/** Next to the timer on the farm and in the kitchen: what you can do now, and when to come back. */
+function timerNote() {
+  const s = state.session;
+  if (!s) return '';
+  if (s.kind !== 'focus') return place === 'farm' ? 'Say hi to your animals and plant something for your next session.' : 'The perfect time to cook something yummy!';
+  if (place === 'kitchen') return '<strong>Cooking waits while you focus.</strong> Come back when your focus session is over!';
+  const flower = esc(speciesName(s.species).toLowerCase());
+  const { patch } = state.farm;
+  const come = 'Come back when your focus session is over';
+  return `<strong>Crops grow along with your ${flower}.</strong> ${patch.every(Boolean) ? `${come} to pick them!` : `Plant some, then ${come.toLowerCase()}!`}`;
 }
 
 document.querySelector('.travel').addEventListener('click', (e) => {
@@ -926,12 +967,15 @@ $('welcome').addEventListener('close', () => chrome.storage.local.set({ welcomeD
 // ---------- toasts ----------
 
 function toast(html, tone = 'good') {
+  [...$('toasts').children].find((t) => t.said === html)?.remove(); // saying it again starts it over instead of stacking up
   const el = document.createElement('div');
+  el.said = html;
   el.className = `toast ${tone}`;
   el.innerHTML = html;
+  const stay = 3600 + 900 * $('toasts').children.length; // several at once take longer to read
   $('toasts').appendChild(el);
-  setTimeout(() => el.classList.add('out'), 3600);
-  setTimeout(() => el.remove(), 4100);
+  setTimeout(() => el.classList.add('out'), stay);
+  setTimeout(() => el.remove(), stay + 500);
 }
 
 /** A plant that blooms (or wilts) while the garden is open gets a little celebration. */
@@ -940,14 +984,19 @@ function celebrate() {
   if (!r || r.at <= openedAt || r.at === celebrated) return;
   celebrated = r.at;
   if (r.status === 'grown') {
+    if (place !== 'garden') {
+      bloomedAway += 1;
+      renderPlace();
+    }
     const h = state.history.find((x) => x.id === r.id);
     toast(`${coinSVG}<span>Your ${esc(h ? plantName(h).toLowerCase() : 'plant')} bloomed! <strong>+${r.earned}</strong></span>`, r.variant ? `rare ${r.variant}` : 'good');
     if (r.levelUp) toast(`<span><strong>Level up!</strong> You're a ${esc(r.levelUp)}${r.newPlot ? ' · new plot open' : ''}${r.newSlot ? ' · new pet slot' : ''}</span>`, 'level');
     if (r.farmOpened) toast(`${itemSVG('carrot')}<span><strong>The farm and kitchen are open!</strong> Follow the signs on the right: your first chick is free.</span>`, 'level');
     farmNews(r.farm);
-    for (const u of r.petUps || []) toast(`<span>${esc(squishyById(u.id)?.name || 'Your pet')} reached <strong>level ${u.level}</strong>!</span>`, 'pet');
+    for (const u of r.petUps || []) toast(`<span>${esc(squishyById(u.id)?.name || 'Your pet')} reached <strong>level ${u.level}</strong>!</span>`, 'pink');
   } else if (r.status === 'wilted') {
-    toast('<span>Your plant wilted. Plant another whenever you are ready.</span>', 'sad');
+    const crops = state.farm.patch.some(Boolean) ? ' Your crops are fine and will grow next time.' : '';
+    toast(`<span>Your plant wilted. Plant another whenever you are ready.${crops}</span>`, 'sad');
   }
 }
 
@@ -1089,7 +1138,7 @@ $('pets').addEventListener('click', async (e) => {
     const res = await sendMessage({ type: 'buy', kind: 'pet', id });
     if (!res?.ok) return petMessage(res?.error || 'Could not adopt that pet.', true);
     petMessage(res.result.equipped ? `${name} moved into your garden and is helping already!` : `${name} moved in! Equip it when a slot is free.`);
-    toast(`<span><strong>${esc(name)}</strong> joined your garden!</span>`, 'pet');
+    toast(`<span><strong>${esc(name)}</strong> joined your garden!</span>`, 'pink');
   } else {
     const res = await sendMessage({ type: 'equip', id, on: !!equip });
     if (!res?.ok) return petMessage(res?.error || 'Could not change that.', true);
@@ -1538,7 +1587,7 @@ addEventListener('keydown', (e) => {
   toggleSound();
 });
 
-const hooks = { toast, sounds: ambience, openPanel, goTo, place: () => place };
+const hooks = { toast, sounds: ambience, openPanel, goTo, place: () => place, hearts: floatHearts };
 initFarm(hooks);
 initKitchen(hooks);
 
@@ -1579,6 +1628,8 @@ setInterval(() => {
     growAt = now;
     const btn = document.querySelector('#growing-slot button');
     if (btn) btn.innerHTML = growingSVG();
+    renderFarm(state); // the crops grow along, and the kitchen counts down
+    renderKitchen(state);
   }
 }, 1000);
 

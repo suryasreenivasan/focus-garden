@@ -96,16 +96,19 @@ def launch(ext, profile, headless=True):
     Edge picks a free debugging port itself (port 0) and writes it to DevToolsActivePort in the
     profile, which avoids ports Windows reserves (connecting to those just hangs)."""
     active = os.path.join(profile, "DevToolsActivePort")
+    temp = os.path.join(profile, "temp")  # Edge leaves files behind in the temp folder, so give it one that goes away with the profile
+    os.makedirs(temp, exist_ok=True)
     for attempt in range(3):
         if os.path.exists(active):
             os.remove(active)
         args = [EDGE, "--remote-debugging-port=0", f"--user-data-dir={profile}",
                 f"--load-extension={ext}", f"--disable-extensions-except={ext}",
                 "--disable-features=DisableLoadExtensionCommandLineSwitch",
-                "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1280,900"]
+                "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1280,900",
+                "--disable-component-update", "--disable-background-networking", "--disable-default-apps"]  # no downloads of its own
         if headless:
             args.append("--headless=new")
-        p = subprocess.Popen(args + ["about:blank"])
+        p = subprocess.Popen(args + ["about:blank"], env={**os.environ, "TEMP": temp, "TMP": temp})
         for _ in range(60):
             try:
                 port, path = open(active).read().split()[:2]

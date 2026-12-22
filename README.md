@@ -6,11 +6,11 @@
 Distracting sites take a nap until it blooms. Every bloom earns coins for new seeds, pots and pets.</p>
 
 <p align="center">
-  <img src="docs/screenshots/popup-idle.png" width="250" alt="Popup: a seed tray with a daisy, tulip and locked seeds, a sleepy pot and a Plant button">
+  <img src="docs/screenshots/popup-idle.png" width="250" align="top" alt="Popup: a tray of seeds, a sleepy pot with a pet frog next to it, a Plant button, and buttons for the garden, farm and kitchen">
   &nbsp;
-  <img src="docs/screenshots/popup-focusing.png" width="250" alt="Popup during a focus session: a smiling pot with a sunflower half grown inside a progress ring">
+  <img src="docs/screenshots/popup-focusing.png" width="250" align="top" alt="Popup during a focus session: a smiling pot with a sunflower half grown inside a progress ring">
   &nbsp;
-  <img src="docs/screenshots/popup-bloomed.png" width="250" alt="Popup after a session: the plant bloomed with sparkles, +coins and a new sticker">
+  <img src="docs/screenshots/popup-bloomed.png" width="250" align="top" alt="Popup after a session: the plant bloomed with sparkles, +coins and a new sticker">
 </p>
 
 <p align="center"><b><a href="#install-unpacked">How to install</a></b> (with a step-by-step video) · <b><a href="#already-have-it-how-to-update">How to update</a></b> · <a href="https://suryasreenivasan.github.io/#trailer-focus-garden">Watch the trailer</a></p>
@@ -28,10 +28,10 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
 5. **Your garden grows.** Each plot holds 6 plants, and every level opens a new plot, up to 6 plots (36 plants). When they're full, your oldest plants rest in your journal to make room.
 6. **Give up early and it wilts.** The pot looks a little sad, and the wilted plant goes in your journal (not your garden).
 
-New here? The first time you open Focus Garden, a short 5-step guide walks you through all of this, and the popup shows a quick 3-step intro. Open the guide again any time with the **?** button in the garden or the popup.
+New here? The first time you open Focus Garden, a short 7-step guide walks you through all of this, and the popup shows a quick 3-step intro. Open the guide again any time with the **?** button in the garden or the popup.
 
 <table><tr>
-<td width="70%"><img src="docs/screenshots/welcome-guide.png" alt="The first-run guide in the garden: step 1 of 5, Plant a seed, with Next and step dots"></td>
+<td width="70%"><img src="docs/screenshots/welcome-guide.png" alt="The first-run guide in the garden: step 1 of 7, Plant a seed, with Next and step dots"></td>
 <td width="30%"><img src="docs/screenshots/popup-intro.png" alt="The popup's first-time intro: three numbered steps with a Got it button"></td>
 </tr></table>
 
@@ -43,9 +43,9 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 - **8 pots** with little faces, from terracotta to polka dot and golden. Buy them in the shop.
 - **8 pets** to adopt (Mochi Bunny, Lil Frog, Cloud Puff, Wish Star and more). Each has a **boost**: Mochi Bunny adds coins to every bloom, Puffy Chick helps in the morning, Berry Cat in the evening, Lil Frog sometimes doubles your coins, and Bumble Bun and Wish Star make rare plants more likely. Equip up to 3 (slots open at levels 1, 3 and 5). Pets level up from the focus minutes they help with, which makes their boosts stronger. They wander your garden, and tapping one shows its boost. Boosts only change coins, never your timer or your block list.
 - **Three places that need each other** (the farm and kitchen open at level 2): flowers grow the farm and bring honey for the kitchen, the farm feeds the kitchen, and the kitchen's food boosts your garden and makes compost for the farm. Walk between them with the signs on the right or keys **1**, **2** and **3**.
-- **The farm:** starts empty, with a free chick waiting. Grow 12 crops and raise chickens, fish, cows, sheep and pigs that wander the pasture and call out in their own voices. Everything grows with your focus minutes. Collect eggs and milk, keep up to 3 farm animals as pets on your lawn, or send a grown one to the kitchen for ingredients (it asks first).
-- **The kitchen:** a cozy room with a simmering pot, shelves that hold what you've grown, and a table for what you've cooked.
-- **A cooking game:** 30 dishes with faces. Chop, mix, stir and cook your way to 3 stars, with a mouse, touch or keyboard. Eating a dish makes your garden happier and gives a boost for your next sessions, like extra coins, faster crops or better odds of rare plants. The kitchen is closed while you focus, so it's a break-time treat.
+- **The farm:** starts empty, with a free chick waiting. Grow 12 crops and raise chickens, fish, cows, sheep and pigs that wander the pasture and call out in their own voices. You can plant any time, even while a flower is growing: everything grows with your focus minutes, side by side. Collect eggs and milk, keep up to 3 farm animals as pets on your lawn, or send a grown one to the kitchen for ingredients (it asks first).
+- **The kitchen:** a cozy room with a simmering pot, shelves that hold what you've grown, and a table for what you've cooked. Click any ingredient to see how to get more, which dishes it makes, and what you still need for each one.
+- **A cooking game:** 30 dishes with faces. Chop, mix, stir and cook your way to 3 stars, with a mouse, touch or keyboard. Eating a dish makes your garden happier and gives a boost for your next sessions, like extra coins, faster crops or better odds of rare plants. The cooking game waits while you focus and tells you when to come back, so it's a break-time treat.
 - **Rare plants:** any plant can bloom **Golden** (×2 coins) or **Rainbow** (×3), and plants that bloom at night can come out **Moonlit** (×1.5). Collect them in the sticker book.
 - **Your garden:** a full-screen garden in a cozy game style, with a sky that follows your clock: sunrise, a smiling sun by day, a sunset, then a sleepy moon, stars and fireflies at night. Plants grow day and night (you can also keep it always day or always night). Planter plots, butterflies, a level bar, your coins, and buttons for the shop, pets, stickers, journal, music and settings. Press **F** or the corner button for full screen. Garden **levels** go from *Seed Sitter* to *Master Botanist*.
 - **Zoom in on your plots:** tap a plant (or press **Z**) and the camera flies into its plot, with a name card for every plant: what it is, how long you focused, when it bloomed and whether it's rare. Arrows move between plots. Tap a plant and it wiggles, sends up hearts and says hi.
@@ -64,9 +64,10 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 | Farm | Kitchen |
 | --- | --- |
 | <img src="docs/screenshots/farm-barnyard.png" alt="The farm: a red barn, a windmill and a white fence, with Nugget the chicken, Mochi the cow and Puff the sheep in the pasture above a field of crops"> | <img src="docs/screenshots/kitchen.png" alt="The kitchen: a smiling fridge, a pink pot on the stove, a menu board, shelves of ingredients and a chicken in a chef's hat"> |
+| <img src="docs/screenshots/farm-focus.png" alt="The farm during a focus session: a timer with a growing flower at the top, and crops whose labels count down with it"> | <img src="docs/screenshots/ingredient.png" alt="The card for a tomato: how to get more, and the dishes it makes with what you still need for each one"> |
 | <img src="docs/screenshots/cooking.png" alt="The chopping round: a smiling knife above a lettuce on a cutting board with dashed lines to cut along"> | <img src="docs/screenshots/dish.png" alt="A finished Garden Salad with its stars, its boost, and buttons to eat it now or save it"> |
 
-<p align="center"><img src="docs/screenshots/zoom.png" width="820" alt="Zoomed in on plot 1: six big potted plants in a row, each with a wooden name card showing its kind, minutes of focus and date, a plant saying 'I grew in 25 minutes of focus', and pets sitting by the planter"></p>
+<p align="center"><img src="docs/screenshots/zoom.png" width="820" alt="Zoomed in on plot 1: six big potted plants in a row, each with a wooden name card showing its kind, minutes of focus and date, a plant saying hi in a speech bubble, and pets sitting by the planter"></p>
 
 | The garden at night | Pets | Shop |
 | --- | --- | --- |
@@ -197,9 +198,9 @@ No build step and no dependencies. Edit the files, then press the reload icon on
 - `dev/preview.html` shows every plant at every growth stage, plus every pot and every pet. Serve the folder (`python -m http.server`) and open `/dev/preview.html`.
 - `dev/make_icons.py` redraws the toolbar icons (needs Python and Pillow).
 - `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: the first-run guide and intro, picking and buying seeds, coins and the game rules (boosts, rare plants, plots, the sky), blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the garden's plots and panels, adopting and equipping pets, focus sounds and your own music, allowed music sites, napping tabs coming back, settings and the night sky. It uses only Python's standard library and takes 4 to 6 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
-- To debug the service worker, click **service worker** on the extension's card.
-
 - `dev/farm_test.py` checks the three places, the farm, the kitchen and the cooking game (it really plays a dish) in about a minute. It can run at the same time as the other test. Add `shots` to re-take the farm and kitchen screenshots.
+- `dev/update_test.py` plays a little in every older version, updates it while a flower is growing, and checks that nothing got lost. It takes about a minute.
+- To debug the service worker, click **service worker** on the extension's card.
 
 ## License
 

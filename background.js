@@ -160,7 +160,7 @@ async function collectDew() {
   const today = dayKey(Date.now());
   const { session, coins } = await loadAll();
   const { dew } = await chrome.storage.local.get('dew');
-  if (session?.kind === 'focus') throw new Error('Dewdrops can wait until your plant blooms.');
+  if (session?.kind === 'focus') throw new Error('Dewdrops come back when your focus session is over.');
   const left = dewLeft(dew, today);
   if (!left) throw new Error('That was the last dewdrop today. More tomorrow!');
   const total = coins + 1;
@@ -168,12 +168,16 @@ async function collectDew() {
   return { coins: total, left: left - 1 };
 }
 
-/** Everything on the farm and in the kitchen. The rules live in lib/farm.js; this pays and saves. */
+/**
+ * Everything on the farm and in the kitchen. The rules live in lib/farm.js; this pays and saves. All of it
+ * works while you focus except cooking, and even then a dish you had already started can be finished.
+ */
 async function farmAction(msg) {
   const { session, coins, farm, level } = await loadAll();
+  const now = Date.now();
   if (level < farmRules.FARM_LEVEL) throw new Error(`The farm opens at garden level ${farmRules.FARM_LEVEL}. Grow a few flowers first!`);
-  if (session?.kind === 'focus') throw new Error('The farm and kitchen can wait until your plant blooms.');
-  const result = farmRules[msg.type](farm, msg, { coins, level, today: dayKey(Date.now()), id: `a${newSeed().toString(36)}` });
+  if (msg.type === 'cook' && session?.kind === 'focus' && !(msg.began < session.startedAt)) throw new Error(farmRules.cookingWaits(session, now));
+  const result = farmRules[msg.type](farm, msg, { coins, level, now, today: dayKey(now), id: `a${newSeed().toString(36)}` });
   await chrome.storage.local.set({ farm, ...(result.cost ? { coins: coins - result.cost } : {}) });
   return result;
 }

@@ -10,16 +10,27 @@ Three places instead of one. The farm and the kitchen used to be windows on top 
 - **The farm is a real place.** Rolling hills, a red barn, a windmill, an apple tree, and your crops in a big field you plant straight into. It follows the same sky as the garden, from sunrise to starry nights.
 - **It starts quiet and fills up.** A new farm has no animals. Your first chick is free, and each new kind of animal brings its own home: a coop, a hay pile, a flower bush, a mud puddle, a pond.
 - **Animals roam and talk.** They wander the pasture and call out with a sound and a speech bubble. Every animal has its own voice, babies sound smaller, and you hear them from where they're standing. The more you have, the chattier it gets. Tap one to say hi, collect what it made and look after it.
-- **The kitchen is a real place.** A simmering pot, an oven fire, fairy lights and a window on the farm. The shelves hold what you've really grown, the menu board shows what you can cook, and finished dishes wait on the table until you eat them. One of your farm pets helps out in a chef's hat.
+- **Plant while you focus.** The farm stays open during a focus session, so wheat can grow right next to your flower. The labels on the soil count down with your timer, and when your session is over, your flower and your crops have grown together. You can eat in the kitchen too. Only the cooking game waits for your break, and it tells you exactly when to come back.
+- **Your timer follows you.** It shows in the garden, on the farm and in the kitchen. If a flower blooms while you're somewhere else, the Garden sign tells you.
+- **The kitchen is a real place.** A simmering pot, an oven fire, fairy lights and a window on the farm, with your newest flower on the windowsill. The shelves hold what you've really grown, the menu board shows what you can cook, and finished dishes wait on the table until you eat them. One of your pets helps out in a chef's hat: tap it for a tip.
+- **See what you need.** Hover over an ingredient on the shelves and it hops up and shows its name. Click it to see how to get more, and every dish it makes with what you still need for each one. Faded ingredients are the ones you've run out of. It works in the pantry and the cookbook too, and you can hop from one ingredient to the next.
 - **Everything depends on everything.** Flowers grow the farm and bring **honey** for the kitchen. The farm feeds the kitchen. The kitchen cheers up the garden, and its peelings become **compost** that makes your next crop give one more.
-- **A note shows what to do next**, and takes you there. Missing an ingredient? Tap it to go to where it comes from.
+- **A note shows what to do next**, and takes you there.
+- **A beehive** in the garden, with bees that turn every flower you grow into honey.
 - **2 honey dishes:** Blossom Tea and Busy Bee Cake. That makes 30.
 - **Travel signs** on the right, keys **1**, **2** and **3**, and the Back button all move you between places. Each has its own link (`garden.html#farm`, `garden.html#kitchen`).
 - **New sounds** for the farm and kitchen, on the same speaker button (**S**) as the garden's.
 
 ### Changed
 - The guide explains the three places.
-- If you already have a farm, everything on it is kept.
+- The popup has buttons for the garden, farm and kitchen, with a count of what's ready to collect.
+- The popup's top bar no longer wraps onto two lines when you have lots of coins.
+- In the chopping round, only the pieces you've cut come apart. The rest stays whole, right under its lines.
+- Up close, a plant's speech bubble no longer covers its face, and the journal's number cards follow dark mode.
+- Pets keep out of each other's way. A pet you switch in finds its own spot instead of standing right on top of another one.
+- Fixed: messages about your pets, like "Mochi Bunny joined your garden!", were squeezed and half off the screen.
+- Fixed: at night, the light over your plots stopped in a straight line across the grass, and a thin brown line ran along the bottom of the garden.
+- Updating keeps everything from any older version: your plants, coins, pets, settings and farm, and even a flower that's still growing.
 
 ## 1.4.0 (2026-12-21)
 

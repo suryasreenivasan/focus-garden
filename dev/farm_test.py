@@ -1,10 +1,10 @@
-"""Checks the three places (garden, farm, kitchen) and the cooking game in headless Edge. Takes under a minute.
+"""Checks the three places (garden, farm, kitchen) and the cooking game in headless Edge. Takes a minute or two.
 
     python dev/farm_test.py          run the checks
     python dev/farm_test.py shots    also re-take the farm and kitchen screenshots in docs/screenshots
 
 It uses its own browser profile, so it can run at the same time as dev/e2e_test.py."""
-import base64, json, os, sys, tempfile, time
+import base64, json, os, sys, tempfile, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP, close as close_browser, launch
 
@@ -39,7 +39,7 @@ try:
         time.sleep(0.5)
     pages = set()
 
-    def page(url, w=1280, h=800):
+    def page(url, w=1280, h=800, ready="mood"):
         tid = c.send("Target.createTarget", {"url": "about:blank"})["targetId"]
         s = c.send("Target.attachToTarget", {"targetId": tid, "flatten": True})["sessionId"]
         pages.add(s)
@@ -48,11 +48,11 @@ try:
         c.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "light"}, {"name": "prefers-reduced-motion", "value": "no-preference"}]}, s)
         c.send("Page.navigate", {"url": base + url}, s)
         c.send("Page.bringToFront", {}, s)
-        until(s, "document.readyState === 'complete' && !!document.getElementById('mood')")
+        until(s, "document.readyState === 'complete' && !!document.getElementById('%s')" % ready)
         time.sleep(0.6)
         return s
 
-    def until(s, expr, t=12):
+    def until(s, expr, t=25):  # generous, because a busy computer draws few frames and the game slows down with them
         end = time.time() + t
         while time.time() < end:
             try:
@@ -67,6 +67,12 @@ try:
         if "shots" in sys.argv:
             time.sleep(0.5); q("document.getElementById('toasts').replaceChildren(); 1"); time.sleep(0.1)
             open(os.path.join(SHOTS, name), "wb").write(base64.b64decode(c.send("Page.captureScreenshot", {"format": "png"}, g)["data"]))
+
+    def apart():
+        """Waits for a moment when no animal hides another and nothing is floating by, for a picture that shows them all."""
+        if "shots" in sys.argv:
+            until(g, """(() => { const r = [...document.querySelectorAll('.roamer')].map(x => [...x.querySelectorAll('.critter-body, .critter-name')].map(y => y.getBoundingClientRect())).map(b => [Math.min(...b.map(z => z.left)), Math.max(...b.map(z => z.right))]);
+              return !document.querySelector('.got-float') && r.every((a, i) => r.every((b, j) => i === j || a[1] + 14 < b[0] || b[1] + 14 < a[0])); })()""", 20)
 
     # ---------- the rules, on their own ----------
     r = c.eval(page("garden.html"), """(async () => {
@@ -148,6 +154,7 @@ try:
     q("document.getElementById('first-chick').click(); 1")
     check(until(g, "document.querySelectorAll('#barnyard .animal').length === 1 && document.getElementById('gate-sign').hidden") and farm()["animals"][0]["name"] == "Nugget", "adopting the free chick brings the farm to life")
     check(until(g, "/peep/i.test(document.querySelector('.roamer .bubble')?.textContent)", 4), "the chick says peep")
+    check(until(g, "(() => { const r = [...document.querySelectorAll('.toast')].find(x => x.textContent.includes('Say hi'))?.getBoundingClientRect(); return !!r && r.top > 60 && r.height < 90 && r.width > 180; })()", 4), "and a little message says hi to it")
     check(go("kitchen") and shown("#stove") and not shown("#patch"), "the kitchen is a place too")
     q("history.back(); 1")
     check(until(g, "document.querySelector('.world').dataset.place === 'farm'"), "the Back button walks back to the farm")
@@ -161,12 +168,40 @@ try:
     res = q("Promise.all([1,2,3].map(tile => chrome.runtime.sendMessage({type: 'plantCrop', tile, crop: 'wheat'}))).then(r => r.map(x => x.ok))")
     coins = q("chrome.storage.local.get('coins').then(d => d.coins)")
     check(res == [True] * 3 and [t and t["crop"] for t in farm()["patch"]] == ["carrot", "wheat", "wheat", "wheat"], "quick taps all count")
+
+    # ---------- planting, eating and looking around while a flower grows ----------
+    q("chrome.storage.local.get('farm').then(({farm}) => { farm.patch[3] = null; return chrome.storage.local.set({farm}); })")
     done = focus()
-    check(coins == q("chrome.storage.local.get('coins').then(d => d.coins)") and "wait until" in str(send({"type": "cook", "recipe": "toast", "stars": 3})), "the kitchen waits while you focus")
-    check(until(g, "!document.querySelector('.farm-wait').hidden"), "the farm says it's waiting for your plant")
+    over = "come back when your focus session is over"
+    note = lambda: q("document.getElementById('timer-note').textContent").lower()
+    check(until(g, "document.querySelector('.world').classList.contains('timing')") and shown("#hud-mid #timer-chip") and over in note(), "your timer follows you to the farm and says when to come back")
+    q("document.querySelector('.seed-card[data-seed=wheat]').click(); document.querySelector('[data-tile=\"3\"]').click(); 1")
+    check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.patch[3]?.crop === 'wheat')"), "you can plant wheat while a flower grows")
+    check(until(g, "/come back when your focus session is over, in 25 minutes/i.test(document.getElementById('farm-msg').textContent)", 3), "and the farm says when to come back for it")
+    q("chrome.storage.local.get('session').then(({session: s}) => { s.startedAt -= 10 * 60000; s.endsAt -= 10 * 60000; return chrome.storage.local.set({session: s}); })")
+    tiles = "[...document.querySelectorAll('.tile-btn[data-tile]')].filter(b => /in 15 minutes/.test(b.ariaLabel) && b.textContent.includes('15 min')).length"
+    check(until(g, f"{tiles} === 4") and farm()["patch"][3]["min"] == 0, f"crops count down with your timer ({q(tiles)} of 4)")
+    said = send({"type": "cook", "recipe": "toast", "stars": 3})
+    check(not said["ok"] and "focus session is over, in 15 minutes" in said["error"], f"only cooking waits, and says for how long ({said.get('error')})")
+    check(go("kitchen") and shown("#hud-mid #timer-chip") and "cooking waits" in note() and over in note() and q("document.getElementById('menu-title').textContent") == "For your break", "the kitchen shows the timer and says cooking waits")
+    q("[1, 2, 3].forEach(() => document.getElementById('stove').click()); 1")
+    check(until(g, "/in 15 minutes/.test(document.getElementById('toasts').innerText)", 3) and not q("document.getElementById('cookbook').open") and q("document.querySelectorAll('#toasts > *').length") == 1, "the stove says when to come back too, once however often you tap it")
+    q("document.querySelector('.k-jar[data-ingredient=egg]').click(); 1")
+    check(q("document.getElementById('ingredient').open && document.querySelector('#ing-body .cook-wait').textContent.includes('in 15 minutes') && document.querySelector('#ing-body [data-cook=toast]').disabled"), "and so does an ingredient's card")
+    q("document.querySelector('#ingredient [data-close]').click(); 1")
+    start = q("chrome.storage.local.get('session').then(d => d.session.startedAt)")
+    check(send({"type": "cook", "recipe": "toast", "stars": 1, "began": start - 5000})["ok"], "a dish you started before the session can be finished")
+    check(until(g, "!!document.querySelector('#table-dishes [data-eat=toast]')", 3), "it lands on the table"); q("document.querySelector('#table-dishes [data-eat=toast]').click(); 1")
+    check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.boosts[0]?.recipe === 'toast')", 4), "you can have a snack while you focus")
     done(); time.sleep(0.5)
     f = farm()
-    check(f["patch"][0]["min"] == 25 and f["animals"][0]["age"] == 25 and f["pantry"]["honey"] >= 1, "25 focus minutes grow the crops and the chick by 25 minutes, and the bees make honey")
+    check([t["min"] for t in f["patch"]] == [25] * 4 and f["animals"][0]["age"] == 25 and f["pantry"]["honey"] >= 1, "25 focus minutes grow every crop and the chick by 25 minutes, and the bees make honey")
+    check(not f["boosts"], "a 1-star snack boosts that one session")
+    check(until(g, "document.getElementById('badge-garden').textContent.startsWith('1') && !document.getElementById('badge-garden').hidden") and not shown("#timer-chip"), "the Garden sign says a flower bloomed while you were in the kitchen")
+    check(until(g, "!document.querySelector('.eat-show')", 8) and go("garden") and until(g, "document.getElementById('badge-garden').hidden"), "going to see it clears the badge")
+    q("document.getElementById('hive').click(); 1")
+    check("1 honey" in q("document.getElementById('toasts').innerText"), "the beehive says what flowers give the kitchen")
+    go("farm")
     q("document.getElementById('harvest-all').click(); 1")
     check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.patch.every(t => !t))"), "Harvest all picks the ripe crops")
     before = farm()
@@ -184,7 +219,11 @@ try:
     q("document.querySelector('[data-act=pet]').click(); 1")
     check(until(g, "!!document.querySelector('#pet-lane [data-farm-pet=n] .animal')"), "a farm animal kept as a pet walks on the garden lawn")
     check(q("document.querySelector('[data-act=cook]').disabled"), "a pet's Send to the kitchen button is off")
-    shot("farm-barnyard.png")
+    apart(); shot("farm-barnyard.png")
+    if "shots" in sys.argv:  # the same farm next to a growing flower
+        send({"type": "start", "kind": "focus", "minutes": 25}); q("document.querySelector('[data-act=done]').click(); 1")
+        q("chrome.storage.local.get('session').then(({session: s}) => { s.startedAt -= 11 * 60000; s.endsAt -= 11 * 60000; return chrome.storage.local.set({session: s}); })"); time.sleep(2.5); q("document.activeElement.blur(); 1")
+        apart(); shot("farm-focus.png"); send({"type": "giveUp"}); time.sleep(0.4)
     q("document.querySelector('[data-animal=m]').click(); 1"); time.sleep(0.4); q("document.querySelector('[data-act=cook]').click(); 1"); time.sleep(0.2)
     check(q("document.getElementById('bye').open && document.activeElement.value") == "keep", "sending an animal to the kitchen asks first, with Keep them selected")
     q("document.querySelector('#bye [value=keep]').click(); 1"); time.sleep(0.4)
@@ -192,18 +231,64 @@ try:
     q("document.querySelector('[data-act=cook]').click(); document.querySelector('#bye [value=cook]').click(); 1")
     check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.animals.length === 2 && d.farm.pantry.beef === 3)"), "confirming turns it into 3 ingredients")
 
-    # ---------- the cooking game, with real key presses ----------
-    check(go("kitchen") and q("document.querySelectorAll('#menu-board [data-cook]').length") == 3 and "carrot" in q("document.querySelector('.k-shelves').ariaLabel"), "the menu board shows what you can cook and the shelves hold what you grew")
+    # ---------- the kitchen, and what you need for each ingredient (with a real mouse) ----------
+    jar = "document.querySelector('.k-jar[data-ingredient=%s]')"
+    check(go("kitchen") and q("document.querySelectorAll('#menu-board [data-cook]').length") == 3 and q(jar % "carrot" + ".ariaLabel") == "Carrot, you have 4", "the menu board shows what you can cook and the shelves hold what you grew")
     check(shown("#k-chef .animal"), "your farm pet helps out as the chef")
+    q("document.getElementById('chef-btn').click(); 1")
+    check("?" in q("document.getElementById('chef-say').textContent"), "and suggests a dish when you tap it"); q("document.getElementById('chef-say').classList.remove('show'); 1"); time.sleep(0.3)
     shot("kitchen.png")
+    def mouse(sel, click=True):
+        spot = lambda: json.loads(q(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); e.scrollIntoView({{block: 'nearest'}}); const r = e.getBoundingClientRect(); return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]); }})()"))
+        x, y = spot()
+        for _ in range(20):  # a panel that's still opening moves, so wait until it's settled
+            time.sleep(0.12)
+            was, (x, y) = [x, y], spot()
+            if was == [x, y]:
+                break
+        for kind in ("mouseMoved", "mousePressed", "mouseReleased")[:3 if click else 1]:
+            c.send("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, **({} if kind == "mouseMoved" else {"button": "left", "clickCount": 1})}, g)
+        time.sleep(0.4)
+
+    def esc():
+        for kind in ("keyDown", "keyUp"):
+            c.send("Input.dispatchKeyEvent", {"type": kind, "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27}, g)
+        time.sleep(0.2)
+
+    title = lambda: q("document.getElementById('ingredient').open && document.getElementById('ing-title').textContent")
+    body = lambda: q("document.getElementById('ing-body').innerText")
+    mouse(".k-jar[data-ingredient=carrot]", click=False)
+    check(q("getComputedStyle(" + jar % "carrot" + ".querySelector('.k-tag')).opacity") == "1" and not title(), "hovering over an ingredient lifts it and shows its name")
+    mouse(".k-jar[data-ingredient=carrot]")
+    check(title() == "Carrot" and "You have 4" in body() and "15 focus minutes" in body(), "clicking it shows how many you have and how to get more")
+    dish = lambda name: q(f"[...document.querySelectorAll('.ing-dish')].find(li => li.textContent.includes({json.dumps(name)}))?.innerText || ''")
+    check("Cook" in dish("Garden Salad") and "Still need: chicken, rice (level 3)" in dish("Teddy Curry") and q("document.querySelectorAll('.ing-dish').length") == 5, "and every dish it makes, with what you still need")
+    mouse("#ing-body [data-ingredient=milk]")
+    check(title() == "Milk" and "Opens at level 3" in body() and shown("#ing-back"), "clicking another ingredient in a dish goes to that one")
+    mouse("#ing-back")
+    check(title() == "Carrot" and not shown("#ing-back"), "the arrow goes back")
+    esc()
+    check(not title() and q("document.activeElement.dataset.ingredient") == "carrot", "Escape closes the card and returns to the jar")
+    if "shots" in sys.argv:
+        mouse(".k-jar[data-ingredient=tomato]"); shot("ingredient.png"); esc()
+    check(q(jar % "chicken" + ".classList.contains('out')"), "ingredients you've run out of are on the shelf too, faded")
+    mouse(".k-jar[data-ingredient=chicken]")
+    check("None yet" in body() and "Adopt a chick" in body(), "a faded one says how to get your first")
+    mouse("#ing-body [data-open=adopt]")
+    check(until(g, "document.querySelector('.world').dataset.place === 'farm'") and q("document.getElementById('adopt').open") and not title(), "and its button takes you there")
+    time.sleep(0.5); q("document.getElementById('adopt').close(); 1"); go("kitchen")
     q("document.getElementById('stove').click(); 1"); time.sleep(0.2)
     check(q("document.getElementById('cookbook').open"), "the stove opens the cookbook")
+    mouse("#recipes [data-ingredient=honey]")
+    check(title() == "Honey", "ingredients in the cookbook open their card too"); esc()
+    check(not title() and q("document.getElementById('cookbook').open"), "closing it leaves you in the cookbook")
     q("document.querySelector('#recipes [data-find=honey]').click(); 1")
     check(until(g, "document.querySelector('.world').dataset.place === 'garden'") and "bees" in q("document.getElementById('toasts').innerText"), "Get honey goes to the garden and says how")
-    time.sleep(0.9); go("kitchen"); q("document.querySelector('.side-menu [data-open=pantry-panel]').click(); document.querySelector('#pantry [data-find=tomato]').click(); 1")
-    check(until(g, "document.querySelector('.world').dataset.place === 'farm'") and q("document.querySelector('.seed-card[aria-pressed=true]').dataset.seed") == "tomato", "an ingredient in the pantry goes to the farm with its seeds picked")
+    time.sleep(0.9); go("kitchen"); q("document.querySelector('.side-menu [data-open=pantry-panel]').click(); document.querySelector('#pantry [data-ingredient=tomato]').click(); document.querySelector('#ing-body [data-find=tomato]').click(); 1")
+    check(until(g, "document.querySelector('.world').dataset.place === 'farm'") and q("document.querySelector('.seed-card[aria-pressed=true]').dataset.seed") == "tomato", "a card in the pantry takes you to the farm with its seeds picked")
     time.sleep(0.9); q("history.back(); 1")
     check(until(g, "document.querySelector('.world').dataset.place === 'kitchen'") and not q("!!document.querySelector('dialog[open]')"), "Back returns to the kitchen, not to the pantry you left")
+    # ---------- the cooking game, with real key presses ----------
     time.sleep(0.9); go("kitchen")
     pantry = farm()["pantry"]
     q("document.querySelector('#recipes [data-cook=salad]').click(); 1"); time.sleep(0.3)
@@ -225,9 +310,11 @@ try:
       const k = st.querySelector('.ck-knife'), l = st.querySelector('.ck-line.now'); if (k && l && Math.abs(mid(k) - mid(l)) < 7) send('pointerdown', mid(k));
       const d = [...st.querySelectorAll('.ck-drop')].filter(x => !x.innerHTML.includes('#b9c4d6') && parseFloat(x.style.top) < 82).sort((a, b) => parseFloat(b.style.top) - parseFloat(a.style.top))[0]; if (d) send('pointermove', mid(d));
     }; go(); return 1 })()""")
+    until(g, "document.querySelectorAll('.ck-line.cut').length === 2", 20)
+    check(q("""(() => { const cut = document.querySelectorAll('.ck-line.cut').length; return cut > 0 && [...document.querySelectorAll('.ck-slice')].every((x, i) => (parseFloat(x.style.getPropertyValue('--shift')) < 0) === (i < cut)); })()"""), "only the pieces you've cut come apart")
     shot("cooking.png")
-    until(g, "document.querySelector('#cook h3')?.textContent === 'Mix it in!'", 20); space()
-    check(until(g, "!!document.querySelector('.ck-done')", 25), "chop and mix lead to a finished dish")
+    until(g, "document.querySelector('#cook h3')?.textContent === 'Mix it in!'", 60); space()
+    check(until(g, "!!document.querySelector('.ck-done')", 60), "chop and mix lead to a finished dish")
     f = farm()
     check(f["cooked"].get("salad", 0) >= 2 and f["pantry"]["lettuce"] == pantry["lettuce"] - 1 and f["compost"] >= 1, f"playing well earns stars and uses the ingredients ({f['cooked']})")
     time.sleep(1); shot("dish.png")
@@ -244,8 +331,14 @@ try:
     s3 = page("garden.html#adopt")
     check(c.eval(s3, "document.querySelector('.world').dataset.place + document.getElementById('adopt').open + document.getElementById('walk').className") == "farmtruewalk", "a link to adopt opens it on the farm, without the walk")
 
+    s4 = page("popup.html", 360, 700, ready="visit")
+    check(until(s4, "[...document.querySelectorAll('#visit button')].map(b => b.checkVisibility() && b.textContent.trim().split(/\\d/)[0]).join() === 'Garden,Farm,Kitchen'"), "the popup has a button for each place")
+
     errs = [e["params"]["exceptionDetails"].get("exception", {}).get("description", "")[:300] for e in c.events if e.get("method") == "Runtime.exceptionThrown" and e.get("sessionId") in pages]
     check(not errs, f"no uncaught exceptions {errs or ''}")
+except Exception:
+    traceback.print_exc()
+    fails.append("the test stopped early")
 finally:
     close_browser(proc, ws, prof)
     print("\nFAILURES:", fails if fails else "none")
