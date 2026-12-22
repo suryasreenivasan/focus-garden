@@ -10,6 +10,7 @@ import { createAmbience } from '../lib/ambience.js';
 import { FARM_LEVEL, animalById, isGrown } from '../lib/farm.js';
 import { animalSVG, itemSVG, dishSVG } from '../lib/farm-art.js';
 import { initFarm, renderFarm, farmOpen, farmNews, gardenMood } from './farm.js';
+import { initKitchen, renderKitchen, nextStep, find } from './kitchen.js';
 import {
   PLOT_SIZE, MAX_PLOTS, plotsFor, plotLevel, PET_SLOT_LEVELS, petLevel, PET_BOOSTS, boostText, VARIANTS, skyPhase, skyArc,
   DEW_PER_DAY, dewLeft,
@@ -31,6 +32,8 @@ const openedAt = Date.now();
 let celebrated = 0; // the lastResult already celebrated with a toast
 let plotEntries = []; // what's in each open plot, for the close-up view
 let openPlots = 1;
+let place = 'garden'; // where you are: 'garden', 'farm' or 'kitchen'
+if (['#farm', '#kitchen'].includes(location.hash)) $('garden').dataset.place = location.hash.slice(1); // no flash of the garden while loading
 let zoomPlot = null; // the plot shown up close, or null for the whole garden
 let dewOn = new Set(); // plants wearing a dewdrop right now
 let dewToday = 0; // dewdrops you can still collect today
@@ -79,6 +82,8 @@ function render() {
   renderCloseup();
   renderPets();
   renderFarm(state);
+  renderKitchen(state);
+  renderPlace();
   renderAction();
   renderShop();
   renderPetPanel();
@@ -343,6 +348,7 @@ function flyStage(n, reverse) {
 }
 
 async function zoomTo(n, spotId) {
+  if (place !== 'garden') goTo('garden', { instant: true });
   const first = zoomPlot === null;
   zoomPlot = n;
   renderCloseup();
@@ -369,7 +375,7 @@ async function zoomOut() {
   await flyStage(n, true);
   zoomPlot = null;
   $('closeup').hidden = true;
-  if (location.hash.startsWith('#plot-')) history.replaceState(null, '', location.pathname);
+  if (location.hash.startsWith('#plot-')) history.replaceState(null, '', placeURL());
   document.querySelector(`#bed .plot[data-plot="${n}"] .plot-tag`)?.focus({ preventScroll: true });
 }
 
@@ -397,7 +403,11 @@ $('cu-plants').addEventListener('click', (e) => {
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
-  if (e.key === 'z' || e.key === 'Z') {
+  const spot = { 1: 'garden', 2: 'farm', 3: 'kitchen' }[e.key];
+  if (spot && !e.repeat) {
+    e.preventDefault();
+    goTo(spot);
+  } else if (place === 'garden' && (e.key === 'z' || e.key === 'Z')) {
     e.preventDefault();
     if (zoomPlot === null) zoomTo(newestPlot());
     else zoomOut();
@@ -413,7 +423,7 @@ addEventListener('keydown', (e) => {
 // Scroll up over a plot to zoom in, scroll down to zoom back out.
 let wheelAt = 0;
 addEventListener('wheel', (e) => {
-  if (e.ctrlKey || document.querySelector('dialog[open]') || Date.now() - wheelAt < 700) return;
+  if (place !== 'garden' || e.ctrlKey || document.querySelector('dialog[open]') || Date.now() - wheelAt < 700) return;
   if (zoomPlot === null && e.deltaY < 0) {
     const plot = e.target.closest?.('#bed .plot:not(.locked)');
     if (!plot) return;
@@ -484,7 +494,7 @@ function floatHearts(li, n) {
 const dewHTML = (id) => `<button type="button" class="dew" data-dew="${esc(id)}" aria-label="Dewdrop: collect 1 coin" title="A dewdrop! Tap it for 1 coin (up to ${DEW_PER_DAY} a day)"><svg viewBox="0 0 20 26" aria-hidden="true" focusable="false"><path d="M10 1.5 C10 1.5 2 11 2 16.5 a8 8 0 0 0 16 0 C18 11 10 1.5 10 1.5Z" fill="#c4ecff" stroke="#3b2a22" stroke-width="2" stroke-linejoin="round"/><ellipse cx="7" cy="15.5" rx="2" ry="3.2" fill="#fff" opacity="0.9"/></svg></button>`;
 
 function spawnDew() {
-  if (!state || state.session?.kind === 'focus' || document.hidden || dewOn.size >= Math.min(2, dewToday)) return;
+  if (!state || place !== 'garden' || state.session?.kind === 'focus' || document.hidden || dewOn.size >= Math.min(2, dewToday)) return;
   const ids = [...document.querySelectorAll('#bed .slot[data-id]')].map((li) => li.dataset.id).filter((id) => !dewOn.has(id));
   if (!ids.length) return;
   const id = ids[Math.floor(Math.random() * ids.length)];
@@ -517,7 +527,7 @@ const BIRD = '<svg viewBox="0 0 44 30"><path class="wing" d="M20 13 C14 2 6 2 4 
 const LADYBUG = '<svg viewBox="0 0 30 22"><circle cx="24" cy="12" r="5" fill="#3b2a22"/><ellipse cx="14" cy="12" rx="11" ry="9" fill="#ff6b5e" stroke="#3b2a22" stroke-width="2"/><path d="M14 3.2 V21" stroke="#3b2a22" stroke-width="1.8"/><circle cx="9" cy="9" r="2" fill="#3b2a22"/><circle cx="18" cy="15" r="2" fill="#3b2a22"/><circle cx="9.5" cy="15.5" r="1.6" fill="#3b2a22"/><circle cx="18.5" cy="8.5" r="1.6" fill="#3b2a22"/></svg>';
 
 function spawnVisitor() {
-  if (!state || reducedMotion.matches || document.hidden) return;
+  if (!state || place === 'kitchen' || reducedMotion.matches || document.hidden) return;
   const sky = $('garden').dataset.sky;
   const el = document.createElement('span');
   const rtl = Math.random() < 0.5;
@@ -541,7 +551,7 @@ function spawnVisitor() {
 
 // Pets chat to themselves now and then.
 function petEmote() {
-  if (!state || reducedMotion.matches || document.hidden) return;
+  if (!state || place !== 'garden' || reducedMotion.matches || document.hidden) return;
   const nodes = [...document.querySelectorAll(zoomPlot === null ? '#pet-lane .pet' : '#cu-pets .cu-pet')];
   const node = nodes[Math.floor(Math.random() * nodes.length)];
   if (!node || node.querySelector('.bubble.show, .emote')) return;
@@ -664,7 +674,7 @@ $('pet-lane').addEventListener('click', (e) => {
   bubble.innerHTML = farmPet
     ? `<strong>${esc(farmPet.name)}</strong>${esc(pickLine(FARM_CHATTER[farmPet.kind]))}`
     : `<strong>${esc(PET_BOOSTS[id].name)}</strong>${esc(boostText(id, lv))}`;
-  if (farmPet) ambience.chime();
+  if (farmPet) ambience.call(farmPet.kind, { baby: !isGrown(farmPet), soft: true });
   bubble.classList.remove('show');
   void bubble.offsetWidth;
   bubble.classList.add('show');
@@ -710,16 +720,14 @@ $('plant-now').addEventListener('click', plantNow);
 
 // ---------- panels ----------
 
-const PANELS = ['shop', 'farm', 'kitchen', 'pets', 'stickers', 'journal', 'music', 'settings', 'welcome'];
+// Some panels are things you open in the farm or the kitchen, so opening one takes you there first.
+const PANEL_PLACE = { adopt: 'farm', cookbook: 'kitchen', fridge: 'kitchen', 'pantry-panel': 'kitchen' };
+const PANELS = [...Object.keys(PANEL_PLACE), 'shop', 'pets', 'stickers', 'journal', 'music', 'settings', 'welcome'];
 
 function openPanel(id, scrollTo) {
   const dialog = $(id);
   if (!dialog) return;
-  if ((id === 'farm' || id === 'kitchen') && !farmOpen(state)) {
-    const lvl = levelInfo(computeStats(state.history).grown);
-    toast(`${itemSVG('carrot')}<span>The ${id} opens at <strong>level ${FARM_LEVEL}</strong>. Grow ${plural(lvl.toNext, 'more flower')} first!</span>`);
-    return;
-  }
+  if (PANEL_PLACE[id] && PANEL_PLACE[id] !== place && !goTo(PANEL_PLACE[id], { push: walked, instant: !walked })) return;
   document.querySelectorAll('dialog[open]').forEach((d) => d !== dialog && d.close());
   if (id === 'welcome' && !dialog.open) showTourPage(0);
   if (!dialog.open) dialog.showModal();
@@ -729,12 +737,102 @@ function openPanel(id, scrollTo) {
 
 /** Deep links (#shop, #settings, #remove, …) open the matching panel; the popup and napping page use them. */
 function route() {
+  if (!state) return; // it runs again as soon as your garden has loaded
   const hash = location.hash.slice(1);
-  if (hash === 'remove') openPanel('settings', 'remove');
+  if (PLACES.includes(hash) || !hash) goTo(hash || 'garden', { push: false, instant: !walked });
+  else if (hash === 'remove') openPanel('settings', 'remove');
   else if (PANELS.includes(hash)) openPanel(hash);
   else if (/^plot-\d$/.test(hash)) zoomTo(Number(hash.slice(5)));
 }
 addEventListener('hashchange', route);
+
+// ---------- walking between the garden, the farm and the kitchen ----------
+
+const PLACES = ['garden', 'farm', 'kitchen'];
+const PLACE_INFO = {
+  garden: { title: 'My garden', skip: ['#bed', 'Skip to your plants'], heading: 'level-title' },
+  farm: { title: 'My farm', skip: ['#patch', 'Skip to your crops'], heading: 'farm-title' },
+  kitchen: { title: 'My kitchen', skip: ['#table-dishes', 'Skip to your dishes'], heading: 'kitchen-title' },
+};
+const placeURL = () => (place === 'garden' ? location.pathname : `#${place}`);
+let walked = false; // the first place shown when the page opens appears without a walk
+let walkTimer;
+
+/** Go to a place. Returns false if it isn't open yet. Each place has its own link, and Back works. */
+function goTo(to, { push = true, instant = false } = {}) {
+  walked = true;
+  if (to === place) return true;
+  if (to !== 'garden' && !farmOpen(state)) {
+    const lvl = levelInfo(computeStats(state.history).grown);
+    toast(`${itemSVG('carrot')}<span>The ${to} opens at <strong>level ${FARM_LEVEL}</strong>. Grow ${plural(lvl.toNext, 'more flower')} first!</span>`);
+    if (location.hash === `#${to}`) history.replaceState(null, '', placeURL());
+    return false;
+  }
+  if (push && document.querySelector('dialog[open]')) history.replaceState(null, '', placeURL()); // so Back returns to the place, not the panel
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  if (zoomPlot !== null) { // leave the close-up behind
+    zoomPlot = null;
+    $('closeup').hidden = true;
+    $('garden').classList.remove('zoomed');
+  }
+  place = to;
+  if (push && location.hash !== `#${to}`) history.pushState(null, '', placeURL());
+  clearTimeout(walkTimer);
+  const walk = $('walk');
+  walk.className = 'walk';
+  const arrive = () => {
+    renderPlace();
+    renderSound();
+    const h = $(PLACE_INFO[place].heading);
+    h.tabIndex = -1;
+    h.focus({ preventScroll: true }); // so screen readers say where you are
+  };
+  if (instant || reducedMotion.matches) {
+    arrive();
+  } else {
+    void walk.offsetWidth;
+    walk.className = `walk go to-${to}`;
+    walk.innerHTML = `<span>${document.querySelector(`.travel [data-go="${to}"] svg`).outerHTML}</span>`;
+    walkTimer = setTimeout(() => {
+      arrive();
+      walkTimer = setTimeout(() => { walk.className = 'walk'; }, 420);
+    }, 330);
+  }
+  return true;
+}
+
+function renderPlace() {
+  if (place !== 'garden' && !farmOpen(state)) { // after a reset
+    place = 'garden';
+    history.replaceState(null, '', placeURL());
+  }
+  const info = PLACE_INFO[place];
+  $('garden').dataset.place = place;
+  document.title = `${info.title} · Focus Garden`;
+  $('skip').href = info.skip[0];
+  $('skip').textContent = info.skip[1];
+  document.querySelectorAll('.travel [data-go]').forEach((b) => {
+    if (b.dataset.go === place) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  $('garden').classList.toggle('has-farm', farmOpen(state));
+  const growing = state.session?.kind === 'focus';
+  const wait = document.querySelector('.farm-wait');
+  wait.hidden = !growing;
+  $('garden').classList.toggle('growing', growing);
+  wait.textContent = place === 'farm' ? 'Your crops and animals grow along with your plant.' : 'The kitchen rests while you focus. See you on your break!';
+  const next = nextStep(state, place);
+  $('next-step').hidden = !next;
+  if (next) {
+    $('next-step').innerHTML = `${next.icon}<span>${esc(next.text)}</span><b aria-hidden="true">→</b>`;
+    $('next-step').onclick = () => (next.find ? find(next.find) : goTo(next.go));
+  }
+}
+
+document.querySelector('.travel').addEventListener('click', (e) => {
+  const to = e.target.closest('[data-go]')?.dataset.go;
+  if (to) goTo(to);
+});
 
 document.addEventListener('click', (e) => {
   const opener = e.target.closest('[data-open]');
@@ -754,7 +852,7 @@ document.querySelectorAll('dialog').forEach((dialog) => {
   });
   dialog.addEventListener('close', () => {
     const hash = location.hash.slice(1);
-    if (hash === dialog.id || (dialog.id === 'settings' && hash === 'remove')) history.replaceState(null, '', location.pathname);
+    if (hash === dialog.id || (dialog.id === 'settings' && hash === 'remove')) history.replaceState(null, '', placeURL());
   });
 });
 
@@ -845,7 +943,7 @@ function celebrate() {
     const h = state.history.find((x) => x.id === r.id);
     toast(`${coinSVG}<span>Your ${esc(h ? plantName(h).toLowerCase() : 'plant')} bloomed! <strong>+${r.earned}</strong></span>`, r.variant ? `rare ${r.variant}` : 'good');
     if (r.levelUp) toast(`<span><strong>Level up!</strong> You're a ${esc(r.levelUp)}${r.newPlot ? ' · new plot open' : ''}${r.newSlot ? ' · new pet slot' : ''}</span>`, 'level');
-    if (r.farmOpened) toast(`${itemSVG('carrot')}<span><strong>The farm and kitchen are open!</strong> Nugget the chick is waiting for you.</span>`, 'level');
+    if (r.farmOpened) toast(`${itemSVG('carrot')}<span><strong>The farm and kitchen are open!</strong> Follow the signs on the right: your first chick is free.</span>`, 'level');
     farmNews(r.farm);
     for (const u of r.petUps || []) toast(`<span>${esc(squishyById(u.id)?.name || 'Your pet')} reached <strong>level ${u.level}</strong>!</span>`, 'pet');
   } else if (r.status === 'wilted') {
@@ -1409,6 +1507,7 @@ function renderSound() {
   btn.title = `Garden sounds: ${soundOn ? 'on' : 'off'} (S)`;
   btn.setAttribute('aria-label', soundOn ? 'Garden sounds are on. Turn them off' : 'Garden sounds are off. Turn them on');
   ambience.setPhase($('garden').dataset.sky);
+  ambience.setPlace(place);
   // Stay quiet when you can't see the garden, or while your focus music is playing.
   ambience.setQuiet(document.hidden || !!state?.music?.playing);
   if (heardClick) ambience.setOn(soundOn);
@@ -1439,7 +1538,9 @@ addEventListener('keydown', (e) => {
   toggleSound();
 });
 
-initFarm({ toast, sounds: ambience, openPanel });
+const hooks = { toast, sounds: ambience, openPanel, goTo, place: () => place };
+initFarm(hooks);
+initKitchen(hooks);
 
 // ---------- full screen ----------
 
@@ -1488,7 +1589,7 @@ setTimeout(spawnVisitor, 2500);
 setInterval(petEmote, 6_500);
 // A happy garden shows it: plants send up little hearts, more often the happier they are.
 setInterval(() => {
-  if (!state || reducedMotion.matches || document.hidden || !farmOpen(state)) return;
+  if (!state || place !== 'garden' || reducedMotion.matches || document.hidden || !farmOpen(state)) return;
   if (Math.random() * 4 > gardenMood(state).index) return;
   const spots = document.querySelectorAll('#bed .slot[data-id]');
   const li = spots[Math.floor(Math.random() * spots.length)];

@@ -2,6 +2,25 @@
 
 Every version of Focus Garden, newest first.
 
+## 1.5.0 (2026-12-22)
+
+Three places instead of one. The farm and the kitchen used to be windows on top of your garden. Now you can walk to them.
+
+### New
+- **The farm is a real place.** Rolling hills, a red barn, a windmill, an apple tree, and your crops in a big field you plant straight into. It follows the same sky as the garden, from sunrise to starry nights.
+- **It starts quiet and fills up.** A new farm has no animals. Your first chick is free, and each new kind of animal brings its own home: a coop, a hay pile, a flower bush, a mud puddle, a pond.
+- **Animals roam and talk.** They wander the pasture and call out with a sound and a speech bubble. Every animal has its own voice, babies sound smaller, and you hear them from where they're standing. The more you have, the chattier it gets. Tap one to say hi, collect what it made and look after it.
+- **The kitchen is a real place.** A simmering pot, an oven fire, fairy lights and a window on the farm. The shelves hold what you've really grown, the menu board shows what you can cook, and finished dishes wait on the table until you eat them. One of your farm pets helps out in a chef's hat.
+- **Everything depends on everything.** Flowers grow the farm and bring **honey** for the kitchen. The farm feeds the kitchen. The kitchen cheers up the garden, and its peelings become **compost** that makes your next crop give one more.
+- **A note shows what to do next**, and takes you there. Missing an ingredient? Tap it to go to where it comes from.
+- **2 honey dishes:** Blossom Tea and Busy Bee Cake. That makes 30.
+- **Travel signs** on the right, keys **1**, **2** and **3**, and the Back button all move you between places. Each has its own link (`garden.html#farm`, `garden.html#kitchen`).
+- **New sounds** for the farm and kitchen, on the same speaker button (**S**) as the garden's.
+
+### Changed
+- The guide explains the three places.
+- If you already have a farm, everything on it is kept.
+
 ## 1.4.0 (2026-12-21)
 
 Grow it, cook it, eat it. Flowers still come first: the farm and kitchen open at level 2, after your third flower.

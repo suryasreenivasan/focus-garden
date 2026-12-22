@@ -27,7 +27,7 @@ const praise = (s) => (s >= 0.85 ? 'Perfect!' : s >= 0.6 ? 'Yummy!' : s >= 0.3 ?
 
 /**
  * Play a recipe in `dialog`. `finish(stars)` saves the dish and resolves to { ok, error, result };
- * `eat(stars)` is what the "Eat it now" button does; `again()` goes back to the cookbook.
+ * `eat(stars)` is what the "Eat it now" button does; `again()` goes back to the kitchen.
  */
 export function playRecipe({ dialog, recipe, sounds, finish, eat, again }) {
   const stage = dialog.querySelector('#cook-stage');
@@ -314,7 +314,7 @@ export function playRecipe({ dialog, recipe, sounds, finish, eat, again }) {
     const res = await finish(stars);
     if (signal.aborted) return;
     if (!res?.ok) {
-      stage.innerHTML = `<div class="ck-card"><h3>Oh no!</h3><p>${esc(res?.error || 'That dish could not be saved.')}</p><button type="button" class="gbtn white" id="ck-again">Back to the cookbook</button></div>`;
+      stage.innerHTML = `<div class="ck-card"><h3>Oh no!</h3><p>${esc(res?.error || 'That dish could not be saved.')}</p><button type="button" class="gbtn white" id="ck-again">Back to the kitchen</button></div>`;
       stage.querySelector('#ck-again').addEventListener('click', again);
       return;
     }

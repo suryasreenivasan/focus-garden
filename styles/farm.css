@@ -1,10 +1,9 @@
-/* The farm, the kitchen and the cooking mini-game. Uses the chunky HUD tokens from garden.css. */
+/* Things on the farm and in the kitchen, and the cooking mini-game. The places themselves are in places.css. Uses the chunky HUD tokens from garden.css. */
 
 .tone-orange { --t1: #ffc27a; --t2: #f08a3c; }
 .food-item, .dish, .animal { display: block; width: 100%; height: auto; overflow: visible; }
 
 /* ---------- in the garden ---------- */
-.menu-right { position: absolute; left: calc(100vw - 112px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 12px; }
 .menu-btn.locked { filter: grayscale(0.75) brightness(0.92); }
 .menu-btn.locked::after {
   content: 'Lv 2'; position: absolute; top: -9px; right: -9px; padding: 4px 7px; border-radius: 10px; border: 2.5px solid var(--ol);
@@ -33,22 +32,16 @@
 .toast .food-item { width: 30px; flex: none; }
 
 /* ---------- farm ---------- */
-.farm-wait { margin-bottom: 12px; padding: 9px 14px; border-radius: 14px; border: 2.5px solid var(--ol); background: #e6fcdc; color: #31522b; font-weight: 800; }
 .farm-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 14px; flex-wrap: wrap; }
 .farm-row > p { flex: 1 1 240px; margin: 0; max-width: none; }
-#kitchen-msg:empty { display: none; }
-.patch {
-  list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; border-radius: 22px; border: 4px solid var(--ol);
-  background: radial-gradient(circle at 12px 10px, rgba(255, 255, 255, 0.2) 2px, transparent 3px) 0 0 / 34px 30px, linear-gradient(#a7e092, #7cc76d); box-shadow: 0 5px 0 rgba(59, 42, 34, 0.35);
-}
 .tile-btn {
-  all: unset; box-sizing: border-box; position: relative; display: grid; place-items: end center; width: 100%; height: 124px; padding: 6px 6px 24px; cursor: pointer; border-radius: 18px; border: 3px solid var(--ol);
+  all: unset; box-sizing: border-box; position: relative; display: grid; place-items: end center; width: 100%; height: var(--tile); padding: 4px 4px 20px; cursor: pointer; border-radius: 18px; border: 3px solid var(--ol);
   background: repeating-linear-gradient(0deg, rgba(60, 30, 15, 0.16) 0 5px, transparent 5px 17px), linear-gradient(#b27e58, #93613f); box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.16), 0 4px 0 var(--ol); transition: transform 0.12s ease;
 }
 .tile-btn:hover { transform: translateY(-3px); }
 .tile-btn:focus-visible, .critter:focus-visible, .seed-card:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
-.tile-btn .crop { width: 74px; height: 86px; overflow: visible; }
-.tile-btn .ghost { position: absolute; left: 50%; top: 24px; width: 48px; translate: -50%; opacity: 0; transition: opacity 0.15s; }
+.tile-btn .crop { width: 100%; height: calc(var(--tile) * 0.78); overflow: visible; }
+.tile-btn .ghost { position: absolute; left: 50%; top: 18%; width: 40%; translate: -50%; opacity: 0; transition: opacity 0.15s; }
 .tile-btn.empty:hover .ghost, .tile-btn.empty:focus-visible .ghost { opacity: 0.6; }
 .tile-btn.ripe { background-color: #ffe27a; box-shadow: inset 0 0 0 3px #ffe27a, 0 4px 0 var(--ol); }
 .tile-btn.ripe .crop-pop { transform-origin: 32px 64px; animation: crop-pop 1.3s ease-in-out infinite; }
@@ -62,45 +55,6 @@
 .tile-btn.locked { place-items: center; padding: 6px; cursor: default; border-style: dashed; background: rgba(90, 60, 40, 0.22); box-shadow: none; text-align: center; color: #3e5733; font: 900 0.82rem/1.3 var(--font-game); }
 .tile-btn.locked:hover { transform: none; }
 
-.seed-tray { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
-.seed-card {
-  all: unset; box-sizing: border-box; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 6px 8px; cursor: pointer; text-align: center;
-  border-radius: 16px; border: 3px solid var(--ol); background: linear-gradient(#fffdf6, #fbedd5); box-shadow: 0 4px 0 var(--ol); color: #4a3329; transition: transform 0.12s ease;
-}
-.seed-card:hover:not(:disabled) { transform: translateY(-2px); }
-.seed-card .food-item { width: 50px; }
-.seed-card strong { font: 900 0.86rem/1.2 var(--font-game); }
-.seed-card small { font-size: 0.72rem; font-weight: 750; color: #6e5548; }
-.seed-card[aria-pressed='true'] { background: linear-gradient(#f0ffe6, #c5efb3); box-shadow: 0 0 0 3px #57b46e, 0 5px 0 3px var(--ol); }
-.seed-card:disabled { cursor: default; background: #e9e1d8; }
-.seed-card:disabled .food-item { filter: grayscale(0.85) opacity(0.55); }
-.seed-price { display: inline-flex; align-items: center; gap: 3px; font: 900 0.86rem/1.2 var(--font-game); color: #8a5a00; }
-.seed-price.poor { color: #b9472e; }
-.seed-price .coin { width: 16px; height: 16px; }
-
-.barnyard {
-  list-style: none; margin: 0; min-height: 216px; padding: 62px 18px 14px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 4px 14px; border-radius: 22px; border: 4px solid var(--ol); box-shadow: 0 5px 0 rgba(59, 42, 34, 0.35);
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 44'%3E%3Cg fill='%23fff6ea' stroke='%233b2a22' stroke-width='2.500' stroke-linejoin='round'%3E%3Cpath d='M-4 14h68v7h-68zM-4 29h68v7h-68z'/%3E%3Cpath d='M23 43V10l7-7 7 7v33z'/%3E%3C/g%3E%3C/svg%3E") 0 28px / 60px 44px repeat-x,
-    linear-gradient(#bfe6ff 0 58px, #a7e092 58px, #7cc76d);
-}
-.critter { all: unset; position: relative; display: grid; justify-items: center; width: 122px; cursor: pointer; border-radius: 18px; }
-.critter-body { width: 108px; transform-origin: 50% 95%; animation: idle-bob 3.4s ease-in-out infinite; animation-delay: calc(var(--i) * -0.7s); }
-.critter:hover .critter-body { rotate: -3deg; }
-.critter.boing .critter-body { animation: squish 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.critter-name { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 2px 10px 3px; border-radius: 10px; border: 2.5px solid var(--ol); background: #fff8e8; color: var(--ol); font: 900 0.8rem/1.2 var(--font-game); }
-.critter-name .heart-icon { width: 14px; }
-.critter[aria-pressed='true'] .critter-name { background: linear-gradient(#ffe68a, #f4b52c); }
-.critter-gift { position: absolute; z-index: 2; top: -16px; right: 2px; display: flex; align-items: center; gap: 2px; padding: 3px 8px 3px 4px; border-radius: 14px; border: 2.5px solid var(--ol); background: #fff; color: var(--ol); font: 900 0.86rem/1 var(--font-game); animation: bob 1.8s ease-in-out infinite; }
-.critter-gift .food-item { width: 26px; }
-.barn-empty { align-self: center; font-weight: 800; color: #31522b; }
-.critter-card { display: grid; grid-template-columns: 104px 1fr auto; align-items: center; gap: 16px; padding: 12px 18px; margin-bottom: 16px; }
-.cc-info p { font-size: 0.9rem; color: var(--ink-2); margin: 5px 0 6px; }
-.cc-info input { width: 100%; max-width: 230px; padding: 4px 10px; font: 900 1.1rem/1.3 var(--font-game); }
-.cc-bar { height: 14px; border-radius: 99px; border: 2.5px solid var(--ol); background: #eadfd3; overflow: hidden; }
-.cc-bar i { display: block; height: 100%; background: linear-gradient(#a5ee86, #48b941); }
-.cc-acts { display: grid; gap: 9px; }
-.cc-acts .food-item { width: 22px; }
 .animal-card { background: linear-gradient(#fffdf6, #e9f7dc); }
 .animal-card .animal { width: 104px; }
 .animal-card .makes { display: flex; align-items: center; justify-content: center; gap: 5px; }
@@ -142,7 +96,10 @@
 .needs .short b { color: #b9472e; }
 .recipe .btn .steps { font-size: 0.86rem; letter-spacing: 1px; text-shadow: none; }
 .pantry { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 10px; }
-.pantry li { display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 9px; border-radius: 16px; border: 3px solid var(--ol); background: linear-gradient(#fffdf6, #fbedd5); color: #4a3329; }
+.pantry button { all: unset; box-sizing: border-box; width: 100%; height: 100%; cursor: pointer; transition: transform 0.12s ease; display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 9px; border-radius: 16px; border: 3px solid var(--ol); background: linear-gradient(#fffdf6, #fbedd5); color: #4a3329; }
+.pantry button:hover:not(:disabled) { transform: translateY(-2px); }
+.pantry button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.pantry button:disabled { cursor: default; }
 .pantry .food-item { width: 46px; flex: none; }
 .pantry span { flex: 1; }
 .pantry strong { display: block; font: 900 0.92rem/1.2 var(--font-game); }
@@ -252,17 +209,14 @@ dialog.cook { width: min(780px, calc(100vw - 32px)); }
   .plots { right: 112px; }
 }
 @media (max-height: 740px) and (min-width: 861px) {
-  .side-menu { top: calc(50% + 34px); gap: 9px; }
+  .side-menu, .travel { top: calc(50% + 34px); gap: 9px; }
   .menu-btn { width: 66px; height: 66px; border-radius: 18px; font-size: 0.74rem; }
   .menu-btn svg { width: 32px; height: 32px; }
 }
 @media (max-width: 860px) {
-  .menu-right { display: contents; }
   .mood { top: 98px; }
   .plots { top: 148px; }
   .kitchen-mood { grid-template-columns: 50px 1fr; }
   .km-boosts { grid-column: 1 / -1; }
-  .critter-card { grid-template-columns: 84px 1fr; }
-  .cc-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }
 }
 @media (max-width: 560px) { .side-menu { width: calc(100vw - 16px); justify-content: center; gap: 5px; } .menu-btn { width: 48px; height: 52px; font-size: 0.6rem; } .menu-btn svg { width: 25px; height: 25px; } .km-boosts { grid-template-columns: 1fr; } }
