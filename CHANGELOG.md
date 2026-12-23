@@ -2,6 +2,24 @@
 
 Every version of Focus Garden, newest first.
 
+## 1.6.0 (2026-12-23)
+
+A garden that never fills up, a shovel, and 12 new plants.
+
+### New
+- **No more limit.** A new plot opens for every 6 plants you grow (a little sooner on your first levels), and there is no last one. The garden used to stop at 6 plots, and once they were full your oldest plants were only in the journal. They're all back in the garden now.
+- **New parts of the garden.** Beyond the first 6 plots there's the **Lily Pond** with its ducks, then **Blossom Hill**, the **Lavender Field**, **Maple Wood** and the **Snowy Hill**. Each has its own hills, trees and colours, by day and by night. After that they start again, so there's always somewhere new to plant. Walk between them with the arrows on the sign, the **←** **→** keys or a swipe. A green tag points to where your next plant will grow.
+- **A shovel.** Press it (or **D**) and tap a plant you don't want. It pops out of the ground, and your next plant grows in its place. Changed your mind? Press **Undo** or **Ctrl+Z**. Rare plants ask you to tap twice. A plant you dug up still counts for your level, streaks and stickers, its leaves make 1 compost for the farm, and you can put it back any time from the journal.
+- **A shovel on the farm too**, for crops you planted by mistake. If a crop hasn't grown yet, you get your coins back.
+- **12 new plants:** poppy, lavender, bluebell, succulent, toadstool, rose, bamboo, pineapple, lemon tree, flytrap, bonsai and star tree. They all have faces, they come in different colours, and every one has something to say when you tap it. That makes 19 seeds and 19 stickers.
+
+### Changed
+- Every plant keeps its own spot. Plants used to move along when the oldest one left.
+- The signs on closed plots say how many more plants you need.
+- The popup shows the seeds you own first, then the ones you can buy.
+- On phones and in narrow windows, everything has room: the plots stand in one column, the coins don't cover your level, and up close you can read every name and reach both arrows.
+- Fixed: a dewdrop squashed the plant it landed on and pushed it aside.
+
 ## 1.5.0 (2026-12-22)
 
 Three places instead of one. The farm and the kitchen used to be windows on top of your garden. Now you can walk to them.

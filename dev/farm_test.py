@@ -6,7 +6,7 @@
 It uses its own browser profile, so it can run at the same time as dev/e2e_test.py."""
 import base64, json, os, sys, tempfile, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cdp import CDP, close as close_browser, launch
+from cdp import CDP, close as close_browser, launch, save_picture
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = os.path.join(SRC, "docs", "screenshots")
@@ -37,6 +37,9 @@ try:
         if sw:
             break
         time.sleep(0.5)
+    if "shots" in sys.argv:  # the pictures are taken by day, whatever time it is
+        time.sleep(1)
+        c.eval(sw, "chrome.storage.local.get('settings').then(({settings}) => chrome.storage.local.set({settings: {...settings, sky: 'day'}}))")
     pages = set()
 
     def page(url, w=1280, h=800, ready="mood"):
@@ -66,7 +69,7 @@ try:
     def shot(name):
         if "shots" in sys.argv:
             time.sleep(0.5); q("document.getElementById('toasts').replaceChildren(); 1"); time.sleep(0.1)
-            open(os.path.join(SHOTS, name), "wb").write(base64.b64decode(c.send("Page.captureScreenshot", {"format": "png"}, g)["data"]))
+            save_picture(os.path.join(SHOTS, name), c.send("Page.captureScreenshot", {"format": "png"}, g)["data"])
 
     def apart():
         """Waits for a moment when no animal hides another and nothing is floating by, for a picture that shows them all."""
@@ -151,9 +154,11 @@ try:
     check(go("farm") and shown("#patch") and not shown("#bed") and not shown("[data-open=shop]"), "the farm sign takes you out of the garden and to the farm")
     check(q("location.hash + document.title") == "#farmMy farm · Focus Garden" and q("document.activeElement.id") == "farm-title", "the farm has its own link and title, and screen readers hear where you are")
     check(shown("#gate-sign") and q("document.querySelectorAll('#barnyard li').length") == 0, "the farm starts empty, with a sign for the first chick")
+    # Everything an animal says, also when a slow computer looks after the bubble is gone again.
+    q("window.said = []; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains('bubble') && said.push(n.textContent)))).observe(document.getElementById('barnyard'), {childList: true, subtree: true}); 1")
     q("document.getElementById('first-chick').click(); 1")
     check(until(g, "document.querySelectorAll('#barnyard .animal').length === 1 && document.getElementById('gate-sign').hidden") and farm()["animals"][0]["name"] == "Nugget", "adopting the free chick brings the farm to life")
-    check(until(g, "/peep/i.test(document.querySelector('.roamer .bubble')?.textContent)", 4), "the chick says peep")
+    check(until(g, "said.some((x) => /peep/i.test(x))", 6), "the chick says peep")
     check(until(g, "(() => { const r = [...document.querySelectorAll('.toast')].find(x => x.textContent.includes('Say hi'))?.getBoundingClientRect(); return !!r && r.top > 60 && r.height < 90 && r.width > 180; })()", 4), "and a little message says hi to it")
     check(go("kitchen") and shown("#stove") and not shown("#patch"), "the kitchen is a place too")
     q("history.back(); 1")

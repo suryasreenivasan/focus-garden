@@ -9,12 +9,13 @@ import { listTracks, addTrack, removeTrack } from '../lib/tracks.js';
 import { createAmbience } from '../lib/ambience.js';
 import { FARM_LEVEL, animalById, isGrown } from '../lib/farm.js';
 import { animalSVG, itemSVG, dishSVG, hiveSVG, beeSVG } from '../lib/farm-art.js';
-import { initFarm, renderFarm, farmOpen, farmNews, gardenMood } from './farm.js';
+import { initFarm, renderFarm, farmOpen, farmNews, farmShovel, gardenMood } from './farm.js';
 import { initKitchen, renderKitchen, nextStep, find } from './kitchen.js';
 import {
-  PLOT_SIZE, MAX_PLOTS, plotsFor, plotLevel, PET_SLOT_LEVELS, petLevel, PET_BOOSTS, boostText, VARIANTS, skyPhase, skyArc,
-  DEW_PER_DAY, dewLeft,
+  PLOT_SIZE, plotsFor, plotOpensAt, AREA_PLOTS, AREAS, areaOf, areaName, gardenSpots, isDug, PET_SLOT_LEVELS, petLevel, PET_BOOSTS, boostText,
+  VARIANTS, skyPhase, skyArc, DEW_PER_DAY, dewLeft,
 } from '../lib/game.js';
+import { areaArt } from '../lib/area-art.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -27,11 +28,16 @@ let granted = new Set();
 let daysShown = 7;
 let measure = 'minutes';
 let seenIds = null; // plants already shown, so only new ones pop in
+const popIns = new Map(); // new plants and when they started popping in
 let routed = false;
 const openedAt = Date.now();
 let celebrated = 0; // the lastResult already celebrated with a toast
-let plotEntries = []; // what's in each open plot, for the close-up view
+let plotEntries = []; // what's on the six spots of each open plot
 let openPlots = 1;
+let area = null; // the part of the garden you're in: 0 is the Meadow, 1 the Lily Pond…
+let followed = null; // the session whose seed you've been taken to
+let digging = false; // holding the shovel?
+let sure = null; // a rare plant you tapped with the shovel: one more tap digs it up
 let place = 'garden'; // where you are: 'garden', 'farm' or 'kitchen'
 let bloomedAway = 0; // flowers that bloomed while you were on the farm or in the kitchen
 if (['#farm', '#kitchen'].includes(location.hash)) $('garden').dataset.place = location.hash.slice(1); // no flash of the garden while loading
@@ -186,6 +192,7 @@ function renderSky() {
       : `<g transform="translate(${x} ${y})"><circle r="3.4" cy="-4" fill="${c}"/><circle r="3.4" cy="4" fill="${c}"/><circle r="3.4" cx="-4" fill="${c}"/><circle r="3.4" cx="4" fill="${c}"/><circle r="2.4" fill="#ffd25e" stroke="#5a3f33" stroke-width="0.8"/></g>`;
   }
   document.querySelector('.scene .dots').innerHTML = d;
+  $('decos').innerHTML = areaArt;
   const fly = (color) => `<svg viewBox="0 0 26 20"><path d="M13 10 C6 0 0 4 3 10 C0 16 7 19 13 10Z M13 10 C20 0 26 4 23 10 C26 16 19 19 13 10Z" fill="${color}" stroke="#5a3f33" stroke-width="1.4"/><ellipse cx="13" cy="10" rx="1.5" ry="5" fill="#5a3f33"/></svg>`;
   let amb = '';
   [['#ffb3c7', 22, 40, 0], ['#c9b3f2', 64, 34, -5], ['#ffe27a', 40, 50, -9]].forEach(([c, x, y, delay]) => {
@@ -198,73 +205,144 @@ function renderSky() {
 
 // ---------- plots ----------
 
-function renderPlots(stats) {
-  const lvl = levelInfo(stats.grown);
-  const open = plotsFor(lvl.level);
-  const capacity = open * PLOT_SIZE;
-  const grown = state.history.filter((h) => h.status === 'grown').sort((x, y) => x.endedAt - y.endedAt);
+const isPlanted = (e) => e.kind === 'plant' || e.kind === 'growing';
+/** The number of the first plot where one of the spots passes the test, or 0. */
+const plotWith = (test) => plotEntries.findIndex((p) => p.some(test)) + 1;
+const lastArea = () => areaOf(openPlots);
+
+/** What stands on every spot of every open plot. */
+function layOutPlots(stats) {
   const growing = state.session?.kind === 'focus' ? state.session : null;
-  const shown = grown.slice(-(capacity - (growing ? 1 : 0)));
-  const resting = grown.length - shown.length;
-  const firstRender = seenIds === null;
-
-  const slots = shown.map((h) => {
-    const name = plantName(h);
-    const isNew = !firstRender && !seenIds.has(h.id);
-    return `<li class="slot${isNew ? ' new' : ''}${h.variant ? ' rare' : ''}" data-id="${esc(h.id)}">${dewOn.has(h.id) ? dewHTML(h.id) : ''}
-      <span class="plant-tip" aria-hidden="true">${esc(name)} · ${h.minutes} min · ${esc(when(h.endedAt))}</span>
-      <button type="button" aria-label="${esc(`${name}, ${h.minutes} minutes, ${when(h.endedAt)}`)}">${plantSVG({ species: h.species, seed: h.seed, pot: h.pot || legacyPot(h.seed), variant: h.variant })}</button>
-    </li>`;
+  const spots = gardenSpots(state.history, growing ? growing.startedAt : null);
+  openPlots = plotsFor(stats.grown);
+  const all = Array.from({ length: openPlots * PLOT_SIZE }, (_, i) => {
+    if (!spots[i]) return { kind: 'empty' };
+    return spots[i] === 'growing' ? { kind: 'growing' } : { kind: 'plant', h: spots[i] };
   });
-  if (growing) {
-    slots.push(`<li class="slot growing" id="growing-slot"><span class="plant-tip" aria-hidden="true">Growing now…</span>
-      <button type="button" aria-label="Your ${esc(speciesName(growing.species).toLowerCase())}, growing right now">${growingSVG()}</button></li>`);
-  }
-  const filled = slots.length;
-  const entries = shown.map((h) => ({ kind: 'plant', h }));
-  if (growing) entries.push({ kind: 'growing' });
-  for (let i = filled; i < capacity; i++) entries.push({ kind: i === filled && !growing ? 'next' : 'empty' });
-  plotEntries = Array.from({ length: open }, (_, i) => entries.slice(i * PLOT_SIZE, (i + 1) * PLOT_SIZE));
-  openPlots = open;
-  // Empty spots. The first one shows where your next plant will grow.
-  for (let i = filled; i < capacity; i++) {
-    slots.push(i === filled && !growing
-      ? `<li class="slot next"><span class="next-tag" aria-hidden="true">Next</span>
-          <span class="plant-tip" aria-hidden="true">Your next plant grows here</span>
-          <button type="button" data-plant-here aria-label="Empty spot: your next plant grows here. Press to plant now.">${plantSVG({ species: 'none', seed: 4, pot: state.choice.pot, growth: 0, state: 'idle' })}</button></li>`
-      : '<li class="slot empty"><span class="mound" aria-hidden="true"></span></li>');
-  }
-
-  const plot = (i) => {
-    if (i >= open) {
-      const need = plotLevel(i + 1);
-      const next = i === open;
-      return `<div class="plot locked${next ? ' next-up' : ''}" data-plot="${i + 1}">
-        <div class="lock-sign" data-locked="${need}">${LOCK_ICON}<strong>Level ${need}</strong><span>${next ? `${plural(lvl.toNext, 'more plant')}` : 'New plot'}</span></div>
-        <div class="planter"></div></div>`;
-    }
-    const n = clamp(filled - i * PLOT_SIZE, 0, PLOT_SIZE);
-    return `<div class="plot" data-plot="${i + 1}">
-      <ul class="slots" aria-label="Plot ${i + 1}">${slots.slice(i * PLOT_SIZE, (i + 1) * PLOT_SIZE).join('')}</ul>
-      <div class="planter"><button type="button" class="plot-tag" data-zoom="${i + 1}" title="Zoom in on plot ${i + 1}" aria-label="Zoom in on plot ${i + 1} (${n} of ${PLOT_SIZE} plants)">${MAG_ICON}Plot ${i + 1} · ${n}/${PLOT_SIZE}</button></div></div>`;
-  };
-  let html = '';
-  for (let row = 2; row >= 0; row--) html += `<div class="plot-row" data-depth="${row}">${plot(row * 2)}${plot(row * 2 + 1)}</div>`;
-  $('bed').innerHTML = html;
-  if (firstRender) seenPlants();
-
-  const parts = [`${filled}/${capacity} spots filled`];
-  parts.push(open < MAX_PLOTS
-    ? `plot ${open + 1} opens at level ${open + 1} (${plural(lvl.toNext, 'more plant')})`
-    : `all ${MAX_PLOTS} plots open`);
-  if (resting) parts.push(`${plural(resting, 'older plant')} resting in your journal`);
-  $('meadow-foot').textContent = parts.join(' · ');
-  $('meadow-foot').title = 'Every plant you grow goes in a plot. Level up to open more plots. When they are all full, your oldest plants move to your journal to make room (nothing is lost).';
+  const free = all.find((e) => e.kind === 'empty');
+  if (free && !growing) free.kind = 'next'; // the first free spot is where your next plant will grow
+  plotEntries = Array.from({ length: openPlots }, (_, i) => all.slice(i * PLOT_SIZE, (i + 1) * PLOT_SIZE));
 }
+
+/** Which part of the garden to show: a seed's own when you plant it, at first your newest plant's, or else where you were. */
+function pickArea() {
+  const growing = plotWith((e) => e.kind === 'growing');
+  if (growing && followed !== state.session.id) {
+    followed = state.session.id;
+    area = areaOf(growing);
+  } else if (area === null) {
+    const newest = plotEntries.flat().reduce((a, e) => (e.h && !(a?.endedAt > e.h.endedAt) ? e.h : a), null);
+    area = areaOf(plotWith((e) => e.h && e.h === newest) || 1);
+  }
+  area = clamp(area, 0, lastArea());
+}
+
+function slotHTML(e) {
+  if (e.kind === 'plant') {
+    const { h } = e;
+    const name = plantName(h);
+    const isNew = seenIds && (!seenIds.has(h.id) || Date.now() - (popIns.get(h.id) || 0) < 900);
+    const label = digging ? `Dig up your ${name.toLowerCase()}` : name;
+    return `<li class="slot${isNew ? ' new' : ''}${h.variant ? ' rare' : ''}${sure === h.id ? ' sure' : ''}" data-id="${esc(h.id)}">${dewOn.has(h.id) ? dewHTML(h.id) : ''}
+      <span class="plant-tip" aria-hidden="true">${digging ? esc(sure === h.id ? 'Tap again to dig it up' : label) : `${esc(name)} · ${h.minutes} min · ${esc(when(h.endedAt))}`}</span>
+      <button type="button" data-plant="${esc(h.id)}" aria-label="${esc(`${label}, ${h.minutes} minutes, ${when(h.endedAt)}`)}">${plantSVG({ species: h.species, seed: h.seed, pot: h.pot || legacyPot(h.seed), variant: h.variant })}</button>
+    </li>`;
+  }
+  if (e.kind === 'growing') {
+    return `<li class="slot growing" id="growing-slot"><span class="plant-tip" aria-hidden="true">Growing now…</span>
+      <button type="button" data-plant="growing" aria-label="Your ${esc(speciesName(state.session.species).toLowerCase())}, growing right now">${growingSVG()}</button></li>`;
+  }
+  if (e.kind === 'next') {
+    return `<li class="slot next"><span class="next-tag" aria-hidden="true">Next</span>
+      <span class="plant-tip" aria-hidden="true">Your next plant grows here</span>
+      <button type="button" data-plant-here aria-label="Empty spot: your next plant grows here. Press to plant now.">${plantSVG({ species: 'none', seed: 4, pot: state.choice.pot, growth: 0, state: 'idle' })}</button></li>`;
+  }
+  return '<li class="slot empty"><span class="mound" aria-hidden="true"></span></li>';
+}
+
+function plotHTML(n, grown) {
+  if (n > openPlots) {
+    const next = n === openPlots + 1;
+    return `<div class="plot locked${next ? ' next-up' : ''}" data-plot="${n}">
+      <div class="lock-sign" data-locked="${n}">${LOCK_ICON}<strong>Plot ${n}</strong><span>${next ? plural(plotOpensAt(n) - grown, 'more plant') : `at ${plotOpensAt(n)} plants`}</span></div>
+      <div class="planter"></div></div>`;
+  }
+  const list = plotEntries[n - 1];
+  const k = list.filter(isPlanted).length;
+  return `<div class="plot" data-plot="${n}">
+    <ul class="slots" aria-label="Plot ${n}">${list.map(slotHTML).join('')}</ul>
+    <div class="planter"><button type="button" class="plot-tag" data-zoom="${n}" title="Zoom in on plot ${n}" aria-label="Zoom in on plot ${n} (${k} of ${PLOT_SIZE} plants)">${MAG_ICON}Plot ${n} · ${k}/${PLOT_SIZE}</button></div></div>`;
+}
+
+function renderPlots(stats) {
+  layOutPlots(stats);
+  pickArea();
+  $('garden').dataset.area = AREAS[area % AREAS.length].id;
+  const first = area * AREA_PLOTS + 1;
+  let html = '';
+  for (let row = 2; row >= 0; row--) html += `<div class="plot-row" data-depth="${row}">${plotHTML(first + row * 2, stats.grown)}${plotHTML(first + row * 2 + 1, stats.grown)}</div>`;
+  draw($('bed'), html);
+  if (seenIds === null) seenPlants();
+  renderAreas();
+
+  const next = openPlots + 1;
+  const opens = areaOf(next) > lastArea() ? areaName(areaOf(next)) : `plot ${next}`;
+  $('meadow-foot').innerHTML = `<strong>${plural(plotEntries.flat().filter((e) => e.h).length, 'plant')}</strong> · ${esc(opens)} opens in ${plotOpensAt(next) - stats.grown} more`;
+  $('meadow-foot').title = `Your garden never fills up: a new plot opens every ${PLOT_SIZE} plants, and a whole new part of the garden every ${PLOT_SIZE * AREA_PLOTS}. Don't want a plant? Dig it up with the shovel, and your next one grows there.`;
+}
+
+/** The sign on the fence: which part of the garden this is, with arrows to walk to the others. */
+function renderAreas() {
+  const last = lastArea();
+  $('area-nav').hidden = !last;
+  if (!last) return;
+  draw($('area-sign'), `<strong>${esc(areaName(area))}</strong><small>${area + 1} of ${last + 1}</small>`);
+  const growing = plotWith((e) => e.kind === 'growing');
+  const goal = growing || plotWith((e) => e.kind === 'next');
+  for (const [id, d] of [['area-prev', -1], ['area-next', 1]]) {
+    const to = area + d;
+    const btn = $(id);
+    btn.disabled = to < 0 || to > last;
+    if (btn.disabled) continue;
+    const tag = goal && Math.sign(areaOf(goal) - area) === d ? (growing ? 'Growing' : 'Next') : '';
+    btn.querySelector('.next-tag').textContent = tag;
+    btn.querySelector('.next-tag').hidden = !tag;
+    btn.title = areaName(to);
+    btn.setAttribute('aria-label', `Walk to ${areaName(to)}${!tag ? '' : growing ? ', where your seed is growing' : ', where your next plant will grow'}`);
+  }
+}
+
+/** Walk to another part of the garden. */
+function showArea(to) {
+  to = clamp(to, 0, lastArea());
+  if (to === area) return;
+  const d = Math.sign(to - area);
+  const button = [$('area-prev'), $('area-next')].find((b) => b === document.activeElement);
+  area = to;
+  renderPlots(computeStats(state.history));
+  if (button?.disabled) $(d > 0 ? 'area-prev' : 'area-next').focus({ preventScroll: true });
+  if (zoomPlot !== null || reducedMotion.matches) return;
+  $('decos').style.setProperty('--from', `${d * 90}px`);
+  $('bed').animate([{ opacity: 0, transform: `translateX(${d * 110}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.85,.3,1)' });
+}
+$('area-prev').addEventListener('click', () => showArea(area - 1));
+$('area-next').addEventListener('click', () => showArea(area + 1));
+
+// On a touch screen, swipe across the plots to walk on.
+let swipe = null;
+$('bed').addEventListener('touchstart', (e) => { swipe = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+$('bed').addEventListener('touchend', (e) => {
+  if (!swipe) return;
+  const dx = e.changedTouches[0].clientX - swipe[0];
+  const dy = e.changedTouches[0].clientY - swipe[1];
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) showArea(area - Math.sign(dx));
+});
 
 /** Plants you've seen don't pop in again. One that blooms while you're on the farm waits until you're back. */
 function seenPlants() {
-  seenIds = new Set(state.history.filter((h) => h.status === 'grown').map((h) => h.id));
+  const here = new Set(state.history.filter((h) => h.status === 'grown' && !isDug(h)).map((h) => h.id));
+  if (seenIds) for (const id of here) if (!seenIds.has(id)) popIns.set(id, Date.now());
+  seenIds = here;
 }
 
 function growingSVG() {
@@ -276,23 +354,116 @@ function growingSVG() {
 $('bed').addEventListener('click', (e) => {
   const lock = e.target.closest('[data-locked]');
   if (lock) {
-    toast(`<span>This plot opens at <strong>level ${lock.dataset.locked}</strong>. Keep growing plants to level up!</span>`);
+    const at = plotOpensAt(Number(lock.dataset.locked));
+    toast(`<span>Plot ${lock.dataset.locked} opens when you've grown <strong>${at} plants</strong>. ${at - computeStats(state.history).grown} more to go!</span>`);
     return;
   }
   const btn = e.target.closest('button');
   if (!btn) return;
-  if (btn.matches('[data-plant-here]')) {
-    plantNow();
-    return;
-  }
   if (btn.dataset.zoom) {
     zoomTo(Number(btn.dataset.zoom));
+  } else if (digging) {
+    if (btn.matches('[data-plant-here]')) toast('<span>Nothing to dig up here: your next plant grows on this spot.</span>');
+    else digUp(btn.dataset.plant);
+  } else if (btn.matches('[data-plant-here]')) {
+    plantNow();
+  } else {
+    // Tapping a plant zooms in on its plot, and the plant says hi.
+    zoomTo(Number(btn.closest('.plot').dataset.plot), btn.dataset.plant);
+  }
+});
+
+// ---------- the shovel: dig up plants you don't want ----------
+
+const SHOVEL_ICON = '<svg class="shovel-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><g stroke="#3b2a22" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M17.5 14.5 24.6 7.4" stroke-width="6.200"/><path d="M21.8 4.6 27.4 10.2" stroke-width="6.200"/><path d="M17.5 14.5 24.6 7.4" stroke="#e0a26c" stroke-width="2.200"/><path d="M21.8 4.6 27.4 10.2" stroke="#ff9fb8" stroke-width="2.200"/><path d="M12.2 11.6 20.4 19.8C20 24.6 12.6 29 4.4 27.6 3 19.4 7.4 12 12.2 11.6Z" fill="#e3ebf4" stroke-width="2.400"/><path d="M8.6 23.4 13.6 18.4" stroke="#fff" stroke-width="2.400"/></g></svg>';
+const digs = []; // what you just dug up, newest last: { id, undo }
+
+function setDigging(on) {
+  if (on === digging || !state) return;
+  if (on && !plotWith((e) => e.h)) {
+    toast('<span>Nothing to dig up yet. Grow your first plant!</span>');
     return;
   }
-  // Tapping a plant zooms in on its plot, and the plant says hi.
-  const plot = btn.closest('.plot');
-  if (plot) zoomTo(Number(plot.dataset.plot), btn.closest('.slot')?.dataset.id || 'growing');
-});
+  const inBar = $('action-bar').contains(document.activeElement);
+  digging = on;
+  sure = null;
+  $('garden').classList.toggle('digging', on);
+  renderAction();
+  renderPlots(computeStats(state.history));
+  if (inBar) $(on ? 'dig-done' : 'shovel').focus({ preventScroll: true });
+}
+
+/** One tap digs a plant up. A rare one needs a second tap, so you can't lose it by accident. */
+async function digUp(id) {
+  const h = state.history.find((x) => x.id === id);
+  if (!h) {
+    toast('<span>That one is still growing! Let it bloom first.</span>');
+    return;
+  }
+  const spot = (zoomPlot === null ? $('bed') : $('cu-plants')).querySelector(`[data-id="${CSS.escape(id)}"]`);
+  if (h.variant && sure !== id) {
+    sure = id;
+    toast(`<span>That's a <strong>${esc(VARIANTS[h.variant].name)}</strong> one! Tap it again if you really want to dig it up.</span>`, `ask rare ${h.variant}`);
+    renderPlots(computeStats(state.history));
+    return;
+  }
+  sure = null;
+  const plant = spot?.querySelector('.plant');
+  const [art, box] = [plant?.outerHTML, plant?.getBoundingClientRect()];
+  const at = [...document.querySelectorAll('#bed [data-plant]')].findIndex((b) => b === document.activeElement);
+  const res = await sendMessage({ type: 'digUp', id });
+  if (!res?.ok) {
+    toast(`<span>${esc(res?.error || 'Could not dig that up.')}</span>`, 'bad');
+    return;
+  }
+  ambience.dig();
+  document.querySelector('.toast.ask')?.remove();
+  if (box) popOut(art, box);
+  dewOn.delete(id);
+  digs.push({ id, undo: res.result });
+  toast(`${SHOVEL_ICON}<span>Dug up your ${esc(plantName(h).toLowerCase())}. ${res.result.compost ? '<strong>+1 compost</strong> for the farm!' : 'It stays in your journal.'}</span>`, 'soil', { button: 'Undo', action: undoDig });
+  await refresh();
+  if (digging && !plotWith((e) => e.h)) setDigging(false);
+  else if (at >= 0) { // keyboard: on to the next plant
+    const left = document.querySelectorAll('#bed [data-plant]');
+    (left[Math.min(at, left.length - 1)] || $('dig-done')).focus({ preventScroll: true });
+  }
+}
+
+/** The plant pops out of the ground and tumbles away with a few crumbs of soil. */
+function popOut(art, box) {
+  if (reducedMotion.matches) return;
+  const world = $('garden').getBoundingClientRect();
+  const el = document.createElement('span');
+  el.className = 'dug';
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = `left:${box.x - world.x}px;top:${box.y - world.y}px;width:${box.width}px;height:${box.height}px;--side:${Math.random() < 0.5 ? -1 : 1}`;
+  el.innerHTML = art + Array.from({ length: 8 }, () => `<i style="--x:${(Math.random() - 0.5) * 110}px;--y:${-26 - Math.random() * 46}px"></i>`).join('');
+  $('garden').appendChild(el);
+  setTimeout(() => el.remove(), 950);
+}
+
+async function putBack(id, undo) {
+  const res = await sendMessage({ type: 'putBack', id, undo });
+  if (!res?.ok) {
+    toast(`<span>${esc(res?.error || 'Could not put that back.')}</span>`, 'bad');
+    return;
+  }
+  ambience.pop();
+  await refresh();
+  const h = state.history.find((x) => x.id === id);
+  toast(`<span>Your ${esc(plantName(h).toLowerCase())} is back in the garden!</span>`);
+}
+
+function undoDig() {
+  const last = digs.pop();
+  if (last) putBack(last.id, last.undo);
+}
+
+$('shovel').innerHTML = SHOVEL_ICON;
+$('dig-text').insertAdjacentHTML('beforebegin', SHOVEL_ICON);
+$('shovel').addEventListener('click', () => setDigging(true));
+$('dig-done').addEventListener('click', () => setDigging(false));
 
 // ---------- close-up: zoom in on one plot ----------
 
@@ -305,7 +476,8 @@ function cuSlot(e, i) {
     const rare = h.variant ? `<em class="cu-rare ${h.variant}">${esc(VARIANTS[h.variant].name)} · ×${VARIANTS[h.variant].mult} coins</em>` : '';
     return `<li class="cu-slot${h.variant ? ' rare' : ''}" data-id="${esc(h.id)}" style="--i:${i}">${dewOn.has(h.id) ? dewHTML(h.id) : ''}
       <button type="button" class="cu-plant" aria-label="${esc(`${name}: ${h.minutes} minutes of focus on ${when(h.endedAt)}. Say hi`)}">${plantSVG({ species: h.species, seed: h.seed, pot: h.pot || legacyPot(h.seed), variant: h.variant })}</button>
-      <div class="cu-card"><strong>${esc(name)}</strong><span>${h.minutes} min focus · ${esc(when(h.endedAt))}</span>${rare}</div></li>`;
+      <div class="cu-card"><strong>${esc(name)}</strong><span>${h.minutes} min focus · ${esc(when(h.endedAt))}</span>${rare}
+        <button type="button" class="cu-dig" data-dig="${esc(h.id)}" title="Dig it up" aria-label="Dig up your ${esc(name.toLowerCase())}">${SHOVEL_ICON}</button></div></li>`;
   }
   if (e.kind === 'growing') {
     const left = Math.max(1, Math.ceil((state.session.endsAt - Date.now()) / 60000));
@@ -325,10 +497,9 @@ function renderCloseup() {
   if (zoomPlot === null) return;
   zoomPlot = clamp(zoomPlot, 1, openPlots);
   const list = plotEntries[zoomPlot - 1] || [];
-  const n = list.filter((e) => e.kind === 'plant' || e.kind === 'growing').length;
   $('cu-title').textContent = `Plot ${zoomPlot}`;
-  $('cu-count').textContent = `${n}/${PLOT_SIZE} plants`;
-  $('cu-plants').innerHTML = list.map(cuSlot).join('');
+  $('cu-count').textContent = `${list.filter(isPlanted).length}/${PLOT_SIZE} plants`;
+  draw($('cu-plants'), list.map(cuSlot).join(''));
   $('cu-prev').hidden = $('cu-next').hidden = openPlots < 2;
   const pets = state.pets.equipped;
   const farmPets = state.farm.animals.filter((a) => a.pet).map((a) => animalSVG(a.kind, { baby: !isGrown(a) }));
@@ -355,8 +526,11 @@ function flyStage(n, reverse) {
 
 async function zoomTo(n, spotId) {
   if (place !== 'garden') goTo('garden', { push: false, instant: true });
+  setDigging(false);
   const first = zoomPlot === null;
-  zoomPlot = n;
+  zoomPlot = clamp(n, 1, openPlots);
+  showArea(areaOf(zoomPlot)); // so the camera has a plot to come from, and to go back to
+  slideIn();
   renderCloseup();
   $('closeup').hidden = false;
   $('garden').classList.add('zoomed');
@@ -385,22 +559,47 @@ async function zoomOut() {
   document.querySelector(`#bed .plot[data-plot="${n}"] .plot-tag`)?.focus({ preventScroll: true });
 }
 
+/** The plants in the close-up pop up one after another when you arrive, but not when something changes later. */
+let sliding;
+function slideIn() {
+  $('cu-plants').classList.add('enter');
+  clearTimeout(sliding);
+  sliding = setTimeout(() => $('cu-plants').classList.remove('enter'), 800);
+}
+
 function stepPlot(d) {
   if (zoomPlot === null || openPlots < 2) return;
   zoomPlot = ((zoomPlot - 1 + d + openPlots) % openPlots) + 1;
+  showArea(areaOf(zoomPlot));
+  slideIn();
   renderCloseup();
   history.replaceState(null, '', `#plot-${zoomPlot}`);
   if (!reducedMotion.matches) $('cu-plants').animate([{ opacity: 0, transform: `translateX(${d * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
 }
 
-/** The newest plant's plot: where the "zoom in" button and the Z key take you. */
-const newestPlot = () => Math.max(1, Math.min(openPlots, plotEntries.findIndex((p) => p.some((e) => e.kind === 'next' || e.kind === 'empty')) + 1 || openPlots));
+/** The plot with the newest plant around here: where the "zoom in" button and the Z key take you. */
+function newestPlot() {
+  let best = area * AREA_PLOTS + 1;
+  let at = 0;
+  for (let n = best; n <= Math.min(openPlots, (area + 1) * AREA_PLOTS); n++) {
+    for (const e of plotEntries[n - 1]) {
+      const t = e.kind === 'growing' ? Infinity : e.h?.endedAt || 0;
+      if (t > at) [best, at] = [n, t];
+    }
+  }
+  return best;
+}
 
 $('zoom-in').addEventListener('click', () => (zoomPlot === null ? zoomTo(newestPlot()) : zoomOut()));
 $('cu-out').addEventListener('click', zoomOut);
 $('cu-prev').addEventListener('click', () => stepPlot(-1));
 $('cu-next').addEventListener('click', () => stepPlot(1));
 $('cu-plants').addEventListener('click', (e) => {
+  const dig = e.target.closest('.cu-dig');
+  if (dig) {
+    digUp(dig.dataset.dig);
+    return;
+  }
   const btn = e.target.closest('.cu-plant');
   if (!btn) return;
   if (btn.matches('[data-plant-here]')) plantNow();
@@ -408,7 +607,13 @@ $('cu-plants').addEventListener('click', (e) => {
 });
 
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && place === 'garden' && digs.length) {
+    e.preventDefault();
+    undoDig();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   const spot = { 1: 'garden', 2: 'farm', 3: 'kitchen' }[e.key];
   if (spot && !e.repeat) {
     e.preventDefault();
@@ -417,12 +622,19 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     if (zoomPlot === null) zoomTo(newestPlot());
     else zoomOut();
-  } else if (zoomPlot !== null && e.key === 'Escape') {
+  } else if ((e.key === 'd' || e.key === 'D') && !e.repeat && zoomPlot === null && place !== 'kitchen') {
     e.preventDefault();
-    zoomOut();
-  } else if (zoomPlot !== null && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    if (place === 'farm') farmShovel();
+    else setDigging(!digging);
+  } else if (e.key === 'Escape' && (zoomPlot !== null || digging)) {
     e.preventDefault();
-    stepPlot(e.key === 'ArrowLeft' ? -1 : 1);
+    if (digging) setDigging(false);
+    else zoomOut();
+  } else if (place === 'garden' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    const d = e.key === 'ArrowLeft' ? -1 : 1;
+    e.preventDefault();
+    if (zoomPlot === null) showArea(area + d);
+    else stepPlot(d);
   }
 });
 
@@ -446,11 +658,23 @@ addEventListener('wheel', (e) => {
 const CHATTER = {
   daisy: ['He loves me… he loves me lots!', 'I count my petals while you work.'],
   tulip: ['Tulips together!', 'I stood up straight the whole time.'],
+  poppy: ['Pop! I\'m open!', 'I kept my head down, just like you.'],
   sunflower: ['I followed your focus like the sun.', 'Bright idea: one more session?'],
+  lavender: ['Breathe in… and out…', 'Mmm. Smells like calm.'],
   cactus: ['Low water, high focus.', 'Sharp work today.'],
   fern: ['Fern-tastic focus!', 'I unrolled one leaf a minute.'],
+  bluebell: ['Ding ding! You finished!', 'I practised my ringing the whole time.'],
+  succulent: ['No rush. We got there.', 'I saved some water for later.'],
+  toadstool: ['There\'s room for one more under my cap!', 'I had a fun-gal time!'],
   strawberry: ['Berry good session!', 'Sweet work.'],
+  rose: ['I took my time, and it was worth it.', 'A rose for your hard work!'],
+  bamboo: ['I shot up while you weren\'t looking.', 'Tall goals, small steps.'],
   blossom: ['Petals for your patience.', 'I only bloom when you focus.'],
+  pineapple: ['I wore my crown just for your session.', 'You did it! Tropical dance!'],
+  lemon: ['Zesty work today!', 'Lemonade break? You earned it.'],
+  flytrap: ['Nom nom. That was a notification.', 'I ate three distractions. Delicious!'],
+  bonsai: ['Big trees are just impatient.', 'One quiet minute at a time.'],
+  startree: ['I saved a star for you.', 'Make a wish! I\'ll hold it.'],
 };
 const RARE_CHATTER = { golden: 'I feel like a million coins!', rainbow: 'Did you see my colors?!', moonlit: 'I bloomed under the moon.' };
 
@@ -707,9 +931,10 @@ $('pet-lane').addEventListener('click', (e) => {
 
 function renderAction() {
   const s = state.session;
-  $('plant-now').hidden = !!s;
-  $('change-seed').hidden = !!s;
-  $('timer-chip').hidden = !s;
+  $('plant-now').hidden = $('change-seed').hidden = !!s || digging;
+  $('timer-chip').hidden = !s || digging;
+  $('shovel').hidden = digging;
+  $('dig-bar').hidden = !digging;
   if (s) {
     tickTimer();
     return;
@@ -750,6 +975,7 @@ function openPanel(id, scrollTo) {
   if (!dialog) return;
   if (PANEL_PLACE[id] && PANEL_PLACE[id] !== place && !goTo(PANEL_PLACE[id], { push: walked, instant: !walked })) return;
   document.querySelectorAll('dialog[open]').forEach((d) => d !== dialog && d.close());
+  setDigging(false);
   if (id === 'welcome' && !dialog.open) showTourPage(0);
   if (!dialog.open) dialog.showModal();
   if (location.hash !== `#${scrollTo || id}`) history.replaceState(null, '', `#${scrollTo || id}`);
@@ -763,7 +989,7 @@ function route() {
   if (PLACES.includes(hash) || !hash) goTo(hash || 'garden', { push: false, instant: !walked });
   else if (hash === 'remove') openPanel('settings', 'remove');
   else if (PANELS.includes(hash)) openPanel(hash);
-  else if (/^plot-\d$/.test(hash)) zoomTo(Number(hash.slice(5)));
+  else if (/^plot-\d+$/.test(hash)) zoomTo(Number(hash.slice(5)));
 }
 addEventListener('hashchange', route);
 
@@ -791,6 +1017,8 @@ function goTo(to, { push = true, instant = false } = {}) {
   }
   if (push && document.querySelector('dialog[open]')) history.replaceState(null, '', placeURL()); // so Back returns to the place, not the panel
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  setDigging(false);
+  farmShovel(false);
   if (zoomPlot !== null) { // leave the close-up behind
     zoomPlot = null;
     $('closeup').hidden = true;
@@ -966,13 +1194,18 @@ $('welcome').addEventListener('close', () => chrome.storage.local.set({ welcomeD
 
 // ---------- toasts ----------
 
-function toast(html, tone = 'good') {
-  [...$('toasts').children].find((t) => t.said === html)?.remove(); // saying it again starts it over instead of stacking up
+function toast(html, tone = 'good', { button, action } = {}) {
+  // Saying it again starts it over instead of stacking up, and only the newest one has a button.
+  [...$('toasts').children].filter((t) => t.said === html || (button && t.querySelector('button'))).forEach((t) => t.remove());
   const el = document.createElement('div');
   el.said = html;
   el.className = `toast ${tone}`;
   el.innerHTML = html;
-  const stay = 3600 + 900 * $('toasts').children.length; // several at once take longer to read
+  if (button) {
+    el.insertAdjacentHTML('beforeend', `<button type="button" class="btn btn-secondary">${button}</button>`);
+    el.lastChild.addEventListener('click', () => { el.remove(); action(); });
+  }
+  const stay = button ? 9000 : 3600 + 900 * $('toasts').children.length; // several at once take longer to read
   $('toasts').appendChild(el);
   setTimeout(() => el.classList.add('out'), stay);
   setTimeout(() => el.remove(), stay + 500);
@@ -990,7 +1223,9 @@ function celebrate() {
     }
     const h = state.history.find((x) => x.id === r.id);
     toast(`${coinSVG}<span>Your ${esc(h ? plantName(h).toLowerCase() : 'plant')} bloomed! <strong>+${r.earned}</strong></span>`, r.variant ? `rare ${r.variant}` : 'good');
-    if (r.levelUp) toast(`<span><strong>Level up!</strong> You're a ${esc(r.levelUp)}${r.newPlot ? ' · new plot open' : ''}${r.newSlot ? ' · new pet slot' : ''}</span>`, 'level');
+    if (r.levelUp) toast(`<span><strong>Level up!</strong> You're a ${esc(r.levelUp)}${r.newSlot ? ' · new pet slot' : ''}</span>`, 'level');
+    if (r.newArea) toast(`<span><strong>Your garden got bigger!</strong> ${esc(r.newArea)} is open: follow the arrow on the sign.</span>`, 'level');
+    else if (r.newPlot) toast(`<span><strong>Plot ${r.newPlot} is open!</strong> Room for ${PLOT_SIZE} more plants.</span>`, 'level');
     if (r.farmOpened) toast(`${itemSVG('carrot')}<span><strong>The farm and kitchen are open!</strong> Follow the signs on the right: your first chick is free.</span>`, 'level');
     farmNews(r.farm);
     for (const u of r.petUps || []) toast(`<span>${esc(squishyById(u.id)?.name || 'Your pet')} reached <strong>level ${u.level}</strong>!</span>`, 'pink');
@@ -1202,8 +1437,10 @@ function renderJournal(stats) {
         const minutes = grown.reduce((t, i) => t + i.minutes, 0);
         const pots = items.slice().reverse().map((i) => {
           const w = i.status === 'wilted';
-          const label = w ? `${speciesName(i.species)}, wilted after ${i.focusedMinutes} min` : `${plantName(i)}, ${i.minutes} min`;
-          return `<li title="${esc(label)}">${plantSVG({ species: i.species, seed: i.seed, pot: i.pot || legacyPot(i.seed), growth: w ? 0.7 : 1, state: w ? 'wilted' : 'grown', label, variant: i.variant })}</li>`;
+          const out = !w && isDug(i);
+          const label = w ? `${speciesName(i.species)}, wilted after ${i.focusedMinutes} min` : `${plantName(i)}, ${i.minutes} min${out ? ', dug up' : ''}`;
+          const back = out ? `<button type="button" data-put-back="${esc(i.id)}" title="You dug this one up. Put it back in your garden?" aria-label="Put your ${esc(plantName(i).toLowerCase())} back in the garden">${SHOVEL_ICON}</button>` : '';
+          return `<li title="${esc(label)}"${out ? ' class="out"' : ''}>${plantSVG({ species: i.species, seed: i.seed, pot: i.pot || legacyPot(i.seed), growth: w ? 0.7 : 1, state: w ? 'wilted' : 'grown', label, variant: i.variant })}${back}</li>`;
         }).join('');
         return `<article class="day card">
           <div><h4>${esc(dayLabel(key))}</h4><span>${grown.length} bloomed${wilted ? ` · ${wilted} wilted` : ''} · ${formatMinutes(minutes)}</span></div>
@@ -1212,7 +1449,13 @@ function renderJournal(stats) {
       }).join('')
     : '<p class="muted">No sessions yet. Your journal fills in as you grow plants.</p>';
   $('more').hidden = keys.length <= daysShown;
+  $('dug-note').hidden = !state.history.some(isDug);
 }
+
+$('days').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-put-back]')?.dataset.putBack;
+  if (id) putBack(id);
+});
 
 $('more').addEventListener('click', () => {
   daysShown += 14;
@@ -1495,7 +1738,8 @@ $('reset-dialog').addEventListener('close', async () => {
       pets: { owned: [], equipped: [], xp: {} }, decor: { owned: [], placed: {} },
     });
     await chrome.storage.local.remove('farm');
-    seenIds = null;
+    seenIds = area = followed = null;
+    digs.length = 0;
     refresh();
   }
 });
@@ -1587,7 +1831,7 @@ addEventListener('keydown', (e) => {
   toggleSound();
 });
 
-const hooks = { toast, sounds: ambience, openPanel, goTo, place: () => place, hearts: floatHearts };
+const hooks = { toast, sounds: ambience, openPanel, goTo, place: () => place, hearts: floatHearts, popOut, shovel: SHOVEL_ICON };
 initFarm(hooks);
 initKitchen(hooks);
 

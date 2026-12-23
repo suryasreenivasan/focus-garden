@@ -22,9 +22,10 @@ const isNight = () => $('garden').dataset.sky === 'night';
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
 let state = null;
-let ui = null; // { toast, sounds, openPanel, goTo, place, hearts }
+let ui = null; // { toast, sounds, openPanel, goTo, place, hearts, popOut, shovel }
 let seed = 'carrot';
 let picked = null; // the animal being looked after in the dock
+let digging = false; // holding the shovel?
 let focused; // was a focus session running the last time the farm was drawn?
 
 export const farmOpen = (st) => st.level >= FARM_LEVEL;
@@ -305,6 +306,31 @@ export function pickSeed(id) {
   $('seed-tray').querySelector(`[data-seed="${seed}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
+/** Pick up the shovel, or put it away (the button in the dock, or D). */
+export function farmShovel(on = !digging) {
+  if (on === digging || !state) return;
+  if (on && !state.farm.patch.some(Boolean)) {
+    say('farm-msg', 'There is nothing to dig up. Tap the soil to plant something first.');
+    return;
+  }
+  digging = on;
+  $('place-farm').classList.toggle('digging', on);
+  $('farm-shovel').setAttribute('aria-pressed', String(on));
+  if (!on) sayHint();
+  else say('farm-msg', 'Tap a crop to dig it up. Tap the shovel again when you\'re done.');
+}
+
+async function digCrop(tile) {
+  const crop = $('patch').querySelector(`[data-tile="${tile}"] svg`);
+  const [art, box] = [crop.outerHTML, crop.getBoundingClientRect()];
+  const r = await act({ type: 'digCrop', tile });
+  if (!r) return;
+  ui.sounds.dig();
+  ui.popOut(art, box);
+  if (state.farm.patch.every((t, i) => !t || i === tile)) farmShovel(false); // that was the last one
+  say('farm-msg', `Dug up the ${lower(r.crop)}.${r.back ? ` You got ${plural(r.back, 'coin')} back.` : ''}`);
+}
+
 async function adopt(kind, where) {
   const r = await act({ type: 'buyAnimal', kind }, where);
   if (!r) return null;
@@ -342,11 +368,13 @@ export function initFarm(hooks) {
     if (!b) return;
     const tile = Number(b.dataset.tile);
     const t = state.farm.patch[tile];
-    if (t && !isRipe(t)) {
+    if (digging && !(t && isRipe(t))) { // a ripe one gets picked, not dug up
+      if (t) await digCrop(tile);
+      else say('farm-msg', 'Nothing grows there yet. Tap the shovel again when you\'re done.');
+    } else if (t && !isRipe(t)) {
       say('farm-msg', `Your ${lower(t.crop)} ${ripeText(t)}.`);
       return;
-    }
-    if (t) {
+    } else if (t) {
       const r = await act({ type: 'harvest', tile });
       if (r) { ui.sounds.pop(); floatGot($('patch').children[tile], r.got); say('farm-msg', `Harvested ${gotText(r.got)}! It's in your kitchen now.`); }
     } else {
@@ -355,6 +383,8 @@ export function initFarm(hooks) {
     }
     $('patch').querySelector(`[data-tile="${tile}"]`)?.focus({ preventScroll: true });
   });
+  $('farm-shovel').innerHTML = ui.shovel;
+  $('farm-shovel').addEventListener('click', () => farmShovel());
   $('harvest-all').addEventListener('click', async () => {
     const r = await act({ type: 'harvest' });
     if (!r) return;
@@ -379,6 +409,7 @@ export function initFarm(hooks) {
     li.classList.remove('walking');
     if (!a.waiting) speak(a);
     ui.hearts(li, 3);
+    farmShovel(false);
     picked = a.id;
     say('farm-msg', a.pet ? `${a.name} is your pet and visits your garden too.` : `${a.name} is happy to see you!`);
     renderFarm(state);
@@ -398,6 +429,7 @@ export function initFarm(hooks) {
   };
   $('place-farm').addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && picked) unpick();
+    else if (e.key === 'Escape') farmShovel(false);
   });
   $('critter-card').addEventListener('change', async (e) => {
     if (e.target.id !== 'cc-name') return;

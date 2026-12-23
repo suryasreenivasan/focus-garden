@@ -7,7 +7,7 @@ usage (from the repo root): python dev/e2e_test.py real|granted [shots]
 """
 import base64, json, os, shutil, sys, time, traceback
 sys.path.insert(0, os.path.dirname(__file__))
-from cdp import CDP, close as close_browser, launch
+from cdp import CDP, close as close_browser, launch, save_picture
 
 import tempfile
 HERE = os.path.join(tempfile.gettempdir(), "focus-garden-e2e")
@@ -73,7 +73,7 @@ try:
             dims = c.eval(s, "[document.documentElement.scrollWidth, document.documentElement.scrollHeight]")
             params.update(captureBeyondViewport=True, clip={"x": 0, "y": 0, "width": dims[0], "height": dims[1], "scale": 1})
         data = c.send("Page.captureScreenshot", params, s)["data"]
-        open(os.path.join(SHOTS, name), "wb").write(base64.b64decode(data))
+        save_picture(os.path.join(SHOTS, name), data)
         c.eval(s, "focusWas.focus({preventScroll: true}); 1")
         print("  saved", name)
 
@@ -100,6 +100,7 @@ try:
         c.send("Emulation.setDeviceMetricsOverride", {"width": 1280, "height": 800, "deviceScaleFactor": 2, "mobile": False}, ws_)
         c.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "light"}]}, ws_)
         c.eval(ws_, "(async () => { for (let i = 0; i < 40 && !document.getElementById('welcome').open; i++) await new Promise(r => setTimeout(r, 100)); })()")
+        c.eval(ws_, "chrome.storage.local.get('settings').then(d => chrome.storage.local.set({settings: {...d.settings, sky: 'day'}}))")  # the pictures are taken by day, whatever time it is
         time.sleep(1.5)
         shot(ws_, "welcome-guide.png")
         c.send("Emulation.setEmulatedMedia", {"features": []}, ws_)
@@ -135,6 +136,18 @@ try:
         wait_ready(s)
         return s
 
+    def soon(ask, t=40):
+        """Wait until something is true. Real websites can take a while, so no fixed pauses for them."""
+        end = time.time() + t
+        while time.time() < end:
+            try:
+                if ask():
+                    return True
+            except Exception:
+                pass
+            time.sleep(0.25)
+        return False
+
     def wait_ready(s, t=10):
         end = time.time() + t
         while time.time() < end:
@@ -162,8 +175,8 @@ try:
     check(c.eval(pop, "!document.getElementById('view-idle').hidden"), "popup shows idle view")
     check(c.eval(pop, "document.querySelectorAll('#chips input').length") == 4, "popup has 3 presets + custom")
     check(c.eval(pop, "document.getElementById('preset-classic').checked"), "classic 25/5 preset selected by default")
-    check(c.eval(pop, "document.querySelectorAll('#seed-tray input').length") == 8, "seed tray shows Surprise + 7 seeds")
-    check(c.eval(pop, "document.querySelectorAll('#seed-tray .locked').length") == 5, "5 seeds start locked")
+    check(c.eval(pop, "document.querySelectorAll('#seed-tray input').length") == 20, "seed tray shows Surprise + 19 seeds")
+    check(c.eval(pop, "document.querySelectorAll('#seed-tray .locked').length") == 17, "17 seeds start locked")
     check(c.eval(pop, "chrome.storage.local.get('coins').then(d => d.coins ?? 0)") == 0, "new garden starts with 0 coins")
     check(c.eval(pop, "document.getElementById('open-settings').getAttribute('aria-label')") == "Settings", "popup header has a settings gear")
     check(c.eval(pop, "document.body.dataset.sky") in ("dawn", "day", "dusk", "night"), "popup follows the sky (dawn, day, dusk or night)")
@@ -189,7 +202,7 @@ try:
       const lucky = g.bloomReward({minutes: 25, firstToday: true, pets: [{id: 'frog', level: 1}], date: day, rand: seq(0.99, 0.05)});
       return {plain: [plain.coins, plain.variant, plain.lines.length], golden: [golden.coins, golden.variant],
         moon: [moon.coins, moon.variant], noMoonByDay: noMoonByDay.variant, lucky: [lucky.coins, lucky.lucky],
-        plots: [g.plotsFor(1), g.plotsFor(4), g.plotsFor(9)], slots: [g.petSlotsFor(1), g.petSlotsFor(4), g.petSlotsFor(7)],
+        plots: [g.plotsFor(0), g.plotsFor(18), g.plotsFor(36), g.plotsFor(360)], slots: [g.petSlotsFor(1), g.petSlotsFor(4), g.petSlotsFor(7)],
         petLv: [g.petLevel(0).level, g.petLevel(200).level, g.petLevel(5000).level],
         sky: [g.skyPhase(new Date(2026, 0, 5, 6, 0)), g.skyPhase(day), g.skyPhase(new Date(2026, 0, 5, 18, 0)), g.skyPhase(night), g.skyPhase(day, 'night'), g.skyPhase(night, 'day')]};
     })()"""
@@ -198,7 +211,8 @@ try:
     check(gr["golden"] == [84, "golden"], f"a golden plant doubles the coins ({gr['golden']})")
     check(gr["moon"] == [45, "moonlit"] and gr["noMoonByDay"] is None, f"moonlit plants (x1.5) only bloom at night ({gr['moon']}, {gr['noMoonByDay']})")
     check(gr["lucky"] == [60, True], f"Lil Frog's Lucky Leap can double a bloom ({gr['lucky']})")
-    check(gr["plots"] == [1, 4, 6] and gr["slots"] == [1, 2, 3], f"plots open with levels (max 6), pet slots at levels 1/3/5 ({gr['plots']}, {gr['slots']})")
+    check(gr["plots"] == [1, 4, 7, 61], f"there is always a free plot: 4 after 18 plants, 7 after 36, 61 after 360 ({gr['plots']})")
+    check(gr["slots"] == [1, 2, 3], f"pet slots open at levels 1/3/5 ({gr['slots']})")
     check(gr["petLv"] == [1, 3, 5], f"pets level up from focus minutes, up to level 5 ({gr['petLv']})")
     check(gr["sky"] == ["dawn", "day", "dusk", "night", "night", "day"], f"sky follows the clock unless set ({gr['sky']})")
     # clicking a locked seed offers to buy it but keeps the current pick
@@ -421,13 +435,12 @@ try:
         check(q("document.getElementById('garden').dataset.sky") == "day", "garden sky can be set to always day")
         check(q("document.getElementById('t-grown').textContent") == "34", "journal counts 34 plants grown")
         check(q("document.getElementById('level-title').textContent").strip() != "" and "5" in q("document.getElementById('lvl-badge').textContent"), "HUD shows level 5 and its title")
-        check(q("document.querySelectorAll('#bed .plot:not(.locked)').length") == 5 and q("document.querySelectorAll('#bed .plot.locked').length") == 1,
-              "level 5 opens 5 of 6 plots; the last shows when it unlocks")
-        check(q("document.querySelectorAll('#bed li.slot:not(.empty):not(.next):not(.growing)').length") == 30, "30 plants fill the 5 open plots")
-        check("resting in your journal" in q("document.getElementById('meadow-foot').textContent"), "older plants rest in the journal when the plots are full")
+        check(q("document.querySelectorAll('#bed .plot:not(.locked)').length") == 6 and q("document.querySelectorAll('#bed .plot.locked').length") == 0, "34 plants open all 6 plots of the meadow")
+        check(q("document.querySelectorAll('#bed [data-plant]').length") == 34, "and all 34 stand in the garden")
+        check("Lily Pond opens in 2 more" in q("document.getElementById('meadow-foot').textContent"), "a note says when the next part of the garden opens")
         check(q("document.querySelectorAll('#bed li.slot.rare').length") > 0, "rare blooms show in the garden")
         check(q("document.querySelectorAll('#chart rect.bar').length") > 5, "14-day chart draws bars")
-        check(q("document.querySelectorAll('.sticker.got').length") == 6, "sticker book: 6 of 7 collected")
+        check(q("document.querySelectorAll('.sticker.got').length") == 6, "sticker book: 6 of 19 collected")
         walking = q("[...document.querySelectorAll('#pet-lane .pet')].map(p => p.dataset.pet).sort()")
         check(walking == ["chick", "cloud", "frog"], f"squishies from v1.1 become pets that wander the garden ({walking})")
         check(q("document.getElementById('fullscreen').getAttribute('aria-label')") == "Full screen" and q("document.getElementById('fullscreen').textContent.trim()") == "",
@@ -468,7 +481,7 @@ try:
         q("document.querySelector('#pet-lane .pet[data-pet=bunny]').click(); 1"); time.sleep(0.4)
         check("Hoppy Harvest" in q("document.querySelector('#pet-lane .pet[data-pet=bunny] .bubble').textContent"), "clicking a pet shows its boost")
         # zoom in on a plot: tap a plant, step to the next plot, zoom back out
-        q("document.querySelector('#bed .plot[data-plot=\"1\"] .slot[data-id] button').click(); 1"); time.sleep(1.2)
+        q("document.querySelector('#bed .plot[data-plot=\"1\"] [data-plant]').click(); 1"); time.sleep(1.2)
         check(q("!document.getElementById('closeup').hidden && document.getElementById('garden').classList.contains('zoomed')"), "tapping a plant zooms in on its plot")
         check(q("document.querySelectorAll('#cu-plants .cu-slot').length") == 6 and q("document.getElementById('cu-title').textContent") == "Plot 1", "the close-up shows all 6 spots of plot 1")
         check(q("document.querySelector('#cu-plants .cu-slot[data-id] .say') !== null"), "the tapped plant says hi")
@@ -525,38 +538,38 @@ try:
         t2 = open_page("about:blank")
         c.send("Page.navigate", {"url": "https://music.youtube.com/"}, t2); time.sleep(2.5)
         check(not c.eval(t2, "location.href").startswith(base), "music.youtube.com is not redirected during focus")
-        c.send("Page.navigate", {"url": "https://www.youtube.com/"}, t2); time.sleep(2.5)
-        check(c.eval(t2, "location.href").startswith(base + "blocked.html"), "www.youtube.com is still blocked")
+        naps = lambda s: c.eval(s, f"location.href.startsWith('{base}blocked.html') && document.readyState === 'complete'")
+        where = lambda: [c.send("Target.getTargetInfo", {}, t)["targetInfo"]["url"] for t in (t2, t3)]
+        c.send("Page.navigate", {"url": "https://www.youtube.com/"}, t2)
+        check(soon(lambda: naps(t2)), "www.youtube.com is still blocked")
         t3 = open_page("about:blank")
-        c.send("Page.navigate", {"url": "https://www.reddit.com/r/study"}, t3); time.sleep(2.5)
-        check(c.eval(t3, "location.href").startswith(base + "blocked.html"), "second site naps too")
+        c.send("Page.navigate", {"url": "https://www.reddit.com/r/study"}, t3)
+        check(soon(lambda: naps(t3)), "second site naps too")
         check("Remove safely" in c.eval(t3, "document.body.innerText"), "napping page warns to remove the extension safely")
         # safe removal: every napping tab comes back first, and cancelling turns blocking back on
-        res = q("chrome.runtime.sendMessage({type:'prepareUninstall'})"); time.sleep(2)
-        urls = [c.send("Target.getTargetInfo", {}, t)["targetInfo"]["url"] for t in (t2, t3)]
+        res = q("chrome.runtime.sendMessage({type:'prepareUninstall'})"); soon(lambda: not any(u.startswith(base) for u in where())); urls = where()
         check(res["ok"] and res["result"]["restored"] >= 2 and not any(u.startswith(base) for u in urls), f"'remove safely' brings back both napping tabs ({res.get('result')}, {[u[:30] for u in urls]})")
         check(len(c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")) == 0, "blocking is lifted before removal")
         q("chrome.runtime.sendMessage({type:'cancelUninstall'})"); time.sleep(1)
         check(len(c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")) > 0, "cancelling removal switches blocking back on")
         # giving up restores napping tabs too
-        c.send("Page.navigate", {"url": "https://www.youtube.com/"}, t2); time.sleep(2)
-        c.send("Page.navigate", {"url": "https://www.reddit.com/"}, t3); time.sleep(2)
-        q("chrome.runtime.sendMessage({type:'giveUp'})"); time.sleep(2.5)
-        urls = [c.send("Target.getTargetInfo", {}, t)["targetInfo"]["url"] for t in (t2, t3)]
+        c.send("Page.navigate", {"url": "https://www.youtube.com/"}, t2); soon(lambda: naps(t2))
+        c.send("Page.navigate", {"url": "https://www.reddit.com/"}, t3); soon(lambda: naps(t3))
+        q("chrome.runtime.sendMessage({type:'giveUp'})"); soon(lambda: not any(u.startswith(base) for u in where())); urls = where()
         check(not any(u.startswith(base) for u in urls), f"giving up brings every napping tab back ({[u[:30] for u in urls]})")
         # tabs already open on a blocked site only nap when you switch to them
         # (a plain text page on that site, so it doesn't reload itself half way through)
         bg = c.send("Target.createTarget", {"url": "https://www.youtube.com/robots.txt?v=later", "background": True})["targetId"]
-        time.sleep(2.5)
-        q("chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(2.5)
         info = lambda t: c.send("Target.getTargetInfo", {"targetId": t})["targetInfo"]["url"]
+        soon(lambda: "youtube.com" in info(bg) and "robots.txt" in q("chrome.tabs.query({}).then(all => all.filter(t => t.status === 'complete').map(t => t.url).join(' '))"))
+        q("chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(2.5)
         check(not info(bg).startswith(base), f"a background tab on a blocked site is left alone when focus starts ({info(bg)[:40]})")
-        c.send("Target.activateTarget", {"targetId": bg}); time.sleep(2.5)
-        check(info(bg).startswith(base + "blocked.html"), "switching to that tab puts it to sleep")
+        c.send("Target.activateTarget", {"targetId": bg})
+        check(soon(lambda: info(bg).startswith(base + "blocked.html")), "switching to that tab puts it to sleep")
         bgs = c.send("Target.attachToTarget", {"targetId": bg, "flatten": True})["sessionId"]
-        c.send("Runtime.enable", {}, bgs); ext_sessions.add(bgs); time.sleep(0.5)
+        c.send("Runtime.enable", {}, bgs); ext_sessions.add(bgs); soon(lambda: naps(bgs)); time.sleep(0.5)
         c.eval(bgs, "document.getElementById('back').click(); 1")
-        for _ in range(12):
+        for _ in range(40):
             time.sleep(0.5)
             active = q("chrome.tabs.query({active: true}).then(t => t.map(x => x.url || ''))")
             if not any(u.startswith(base + "blocked.html") for u in active):
@@ -571,11 +584,11 @@ try:
         active = q("chrome.tabs.query({active: true}).then(t => t.map(x => x.url || ''))")
         check(not any("youtube" in u or "blocked.html" in u for u in active), f"Back to studying never lands on another blocked site ({[u.replace(base, '')[:40] for u in active]})")
         # a page that moved on by itself while asleep in the background: one page back is blocked too
-        q("chrome.runtime.sendMessage({type:'giveUp'})"); time.sleep(2.5)
+        q("chrome.runtime.sendMessage({type:'giveUp'})"); soon(lambda: not info(bg).startswith(base)); time.sleep(1)
         c.send("Target.activateTarget", {"targetId": c.send("Target.getTargetInfo", {}, g)["targetInfo"]["targetId"]}); time.sleep(0.5)
         q("chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(1.5)
         c.eval(bgs, "location.href = 'https://www.youtube.com/robots.txt?v=next'; 1"); time.sleep(2)
-        c.send("Target.activateTarget", {"targetId": bg}); time.sleep(1)
+        c.send("Target.activateTarget", {"targetId": bg}); soon(lambda: naps(bgs)); time.sleep(1)
         c.eval(bgs, "document.getElementById('back').click(); 1"); time.sleep(4)
         active = q("chrome.tabs.query({active: true}).then(t => t.map(x => x.url || ''))")
         check(not any("youtube" in u for u in active) and info(bg).startswith(base + "blocked.html"),
@@ -583,9 +596,7 @@ try:
         # removing safely from the Settings buttons: step 2 only appears once the tabs are back
         c.send("Target.activateTarget", {"targetId": c.send("Target.getTargetInfo", {}, g)["targetInfo"]["targetId"]})
         q("document.getElementById('safe-uninstall').click(); 1")
-        for _ in range(30):
-            time.sleep(0.5)
-            if q("!document.getElementById('confirm-uninstall').hidden"): break
+        soon(lambda: q("!document.getElementById('confirm-uninstall').hidden"))
         msg = q("document.getElementById('uninstall-msg').textContent")
         check(q("!document.getElementById('confirm-uninstall').hidden") and not info(bg).startswith(base),
               f"remove safely: step 2 appears only after the napping tab is back ({msg[:60]})")

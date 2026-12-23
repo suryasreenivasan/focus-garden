@@ -86,7 +86,7 @@ function renderTray() {
       <input type="radio" name="seed" id="seed-surprise" value="surprise" ${choice.seed === 'surprise' ? 'checked' : ''}>
       <label for="seed-surprise"><span class="surprise-q" aria-hidden="true">?</span>Surprise</label>
     </div>`,
-    ...SEEDS.map((s) => {
+    ...[...SEEDS].sort((a, b) => unlocked.seeds.includes(b.id) - unlocked.seeds.includes(a.id)).map((s) => { // yours first
       const owned = unlocked.seeds.includes(s.id);
       return `<div class="seed ${owned ? '' : 'locked'}" style="--tint:${s.tint}">
         <input type="radio" name="seed" id="seed-${s.id}" value="${s.id}" ${choice.seed === s.id ? 'checked' : ''}
@@ -336,7 +336,8 @@ function renderResult(changed) {
     if (lastResult.lucky) rewards += `<span class="reward pet pop-in">${esc(squishyById('frog').name)} doubled your coins!</span>`;
     if (lastResult.newSticker) rewards += `<span class="reward sticker pop-in">New sticker: ${esc(speciesName(item.species))}</span>`;
     if (lastResult.levelUp) rewards += `<span class="reward level pop-in">Level up: ${esc(lastResult.levelUp)}</span>`;
-    if (lastResult.newPlot) rewards += `<span class="reward level pop-in">New plot unlocked</span>`;
+    if (lastResult.newArea) rewards += `<span class="reward level pop-in">New part of your garden: ${esc(lastResult.newArea)}</span>`;
+    else if (lastResult.newPlot) rewards += '<span class="reward level pop-in">New plot unlocked</span>';
     if (lastResult.newSlot) rewards += `<span class="reward pet pop-in">New pet slot</span>`;
     if (lastResult.farmOpened) rewards += '<span class="reward level pop-in">The farm and kitchen are open!</span>';
     if (lastResult.farm?.ripe) rewards += `<span class="reward level pop-in">${lastResult.farm.ripe} crop${lastResult.farm.ripe === 1 ? '' : 's'} ready to harvest</span>`;

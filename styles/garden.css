@@ -46,16 +46,18 @@ h3 { font-size: 1.05rem; margin-bottom: 6px; }
   --hill-far: #bfe8b8; --hill-near: #a5dd9c; --grass: #94d68d; --grass-2: #76c46f; --tree: #7cc777; --trunk: #a9785a; --fence: #fff6ea;
   --planter: #dd9e6e; --planter-2: #c4825a; --planter-top: #8a5a3f;
   --slot: clamp(46px, min(6vw, 9.6vh), 96px);
-  --lane: 88px; /* how high above the bottom edge the pets stroll */
+  --beds: 152px; /* how high above the bottom edge the plots stand */
+  --lane: 88px; /* and where the pets stroll */
+  --shade: 0%; --shade-c: #5b4390; /* how much morning or evening light falls on the scenery */
   position: relative; height: 100vh; height: 100dvh; min-height: 560px; overflow: hidden; isolation: isolate;
   background: var(--sky-top); color: var(--ol);
 }
 .world[data-sky='dawn'] {
-  --sky-top: #ffadc4; --sky-bottom: #ffe8b5; --sun-glow: rgba(255, 175, 110, 0.38);
+  --sky-top: #ffadc4; --sky-bottom: #ffe8b5; --sun-glow: rgba(255, 175, 110, 0.38); --shade: 14%; --shade-c: #ffb27d;
   --hill-far: #c6e3ad; --hill-near: #afd897; --grass: #9cd386; --grass-2: #7fc46c; --tree: #84c677; --fence: #fff0e6;
 }
 .world[data-sky='dusk'] {
-  --sky-top: #7a62c9; --sky-bottom: #ffb48a; --sun-glow: rgba(255, 150, 90, 0.38);
+  --sky-top: #7a62c9; --sky-bottom: #ffb48a; --sun-glow: rgba(255, 150, 90, 0.38); --shade: 20%; --shade-c: #5b4390;
   --hill-far: #93bd97; --hill-near: #7db086; --grass: #7fbf7b; --grass-2: #64a865; --tree: #6aa76b; --fence: #f6e1da;
 }
 .world[data-sky='night'] {
@@ -73,6 +75,34 @@ h3 { font-size: 1.05rem; margin-bottom: 6px; }
 .scene .cloud-a { animation: drift 46s ease-in-out infinite alternate; }
 .scene .cloud-b { animation: drift 60s ease-in-out infinite alternate-reverse; }
 @keyframes drift { from { transform: translateX(-30px); } to { transform: translateX(70px); } }
+
+/* Every part of the garden has its own hills, trees and grass (a1 to a5, by day and by night), and its own things behind the fence. */
+.scene { --far: var(--hill-far); --near: var(--hill-near); --leaf: var(--tree); --lawn: var(--grass); --lawn-2: var(--grass-2); }
+.world[data-place='garden'][data-area]:not([data-area='meadow']) .scene {
+  --far: color-mix(in srgb, var(--a1), var(--shade-c) var(--shade)); --near: color-mix(in srgb, var(--a2), var(--shade-c) var(--shade));
+  --leaf: color-mix(in srgb, var(--a3), var(--shade-c) var(--shade));
+  --lawn: color-mix(in srgb, var(--a4), var(--shade-c) var(--shade)); --lawn-2: color-mix(in srgb, var(--a5), var(--shade-c) var(--shade));
+}
+.world[data-area='pond'] { --a1: #bfe8d6; --a2: #9bd8b8; --a3: #76c79c; --a4: #96dba6; --a5: #6fc48e; }
+.world[data-area='blossom'] { --a1: #ffdbe6; --a2: #f9c3d4; --a3: #ffb3cb; --a4: #b2e09c; --a5: #8fcd80; }
+.world[data-area='lavender'] { --a1: #e3d8f8; --a2: #c9b8ef; --a3: #95cf92; --a4: #abdc9c; --a5: #88c783; }
+.world[data-area='maple'] { --a1: #f8dfa8; --a2: #efc981; --a3: #f5894a; --a4: #cdd685; --a5: #acbd66; }
+.world[data-area='snow'] { --a1: #f1f7fc; --a2: #dfedf7; --a3: #7dbb9b; --a4: #eaf5f5; --a5: #cbe4e8; }
+.world[data-sky='night'][data-area='pond'] { --a1: #2c4b6b; --a2: #285a62; --a3: #33786a; --a4: #347a66; --a5: #286354; }
+.world[data-sky='night'][data-area='blossom'] { --a1: #5a4580; --a2: #503d70; --a3: #a3658f; --a4: #467a58; --a5: #356447; }
+.world[data-sky='night'][data-area='lavender'] { --a1: #4d4488; --a2: #42397a; --a3: #3f7a62; --a4: #427a58; --a5: #326348; }
+.world[data-sky='night'][data-area='maple'] { --a1: #5c4560; --a2: #523c50; --a3: #a5583a; --a4: #6a7444; --a5: #545f37; }
+.world[data-sky='night'][data-area='snow'] { --a1: #56689c; --a2: #4b5d90; --a3: #3f7569; --a4: #7590b8; --a5: #5c76a2; }
+.scene path, .scene .trees, .scene stop { transition: fill 0.6s ease, stop-color 0.6s ease; }
+.deco { display: none; animation: deco-in 0.6s cubic-bezier(0.2, 0.85, 0.3, 1); }
+@keyframes deco-in { from { opacity: 0; transform: translateX(var(--from, 0)); } }
+.world[data-area='pond'] [data-deco='pond'], .world[data-area='blossom'] [data-deco='blossom'], .world[data-area='lavender'] [data-deco='lavender'],
+.world[data-area='maple'] [data-deco='maple'], .world[data-area='snow'] [data-deco='snow'] { display: inline; }
+.world:not([data-place='garden']) .decos, .world[data-place='garden']:is([data-area='lavender'], [data-area='snow']) .trees { display: none; }
+.world[data-sky='dusk'] .decos { filter: brightness(0.84) saturate(0.95); }
+.world[data-sky='night'] .decos { filter: brightness(0.6) saturate(0.85); }
+.deco .bobs { animation: bobs 2.8s ease-in-out infinite; }
+@keyframes bobs { 50% { transform: translateY(3px) rotate(-2deg); } }
 
 /* Sun by day, sleepy moon by night, moving along an arc with the clock */
 .sky-body {
@@ -110,7 +140,7 @@ h3 { font-size: 1.05rem; margin-bottom: 6px; }
    Plots
    ========================================================================== */
 .plots {
-  position: absolute; z-index: 2; left: 112px; right: 24px; top: 104px; bottom: 152px;
+  position: absolute; z-index: 2; left: 112px; right: 24px; top: 104px; bottom: var(--beds);
   display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
   pointer-events: none; outline: none;
 }
@@ -161,7 +191,7 @@ h3 { font-size: 1.05rem; margin-bottom: 6px; }
   font-size: 0.78rem; font-weight: 800; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s ease;
   box-shadow: 0 3px 0 var(--ol);
 }
-.slot:hover .plant-tip, .slot:focus-within .plant-tip { opacity: 1; }
+.slot:hover .plant-tip, .slot:has(:focus-visible) .plant-tip { opacity: 1; }
 
 .planter {
   position: relative; height: calc(var(--slot) * 0.44); border-radius: 12px 12px 16px 16px; border: 3px solid var(--ol);
@@ -194,9 +224,62 @@ h3 { font-size: 1.05rem; margin-bottom: 6px; }
 }
 .lock-sign .lock { width: 30px; height: 30px; flex: none; }
 .lock-sign strong { display: block; font: 900 1.05rem/1.05 var(--font-game); }
-.lock-sign span { display: block; font-weight: 800; font-size: 0.76rem; color: #7a6152; }
+.lock-sign span { display: block; font-weight: 800; font-size: 0.84rem; color: #6b5345; white-space: nowrap; }
 .plot.locked:not(.next-up) .lock-sign { opacity: 0.82; }
 .plot.locked.next-up .lock-sign { animation: bob 2.4s ease-in-out infinite; background: linear-gradient(#fffbe0, #ffe7a3); }
+
+/* The sign on the fence, with arrows to the other parts of the garden */
+.area-nav {
+  position: absolute; z-index: 5; left: 50%; bottom: calc(var(--beds) + var(--slot) * 4.6); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; transition: opacity 0.3s ease;
+}
+.area-nav[hidden] { display: none; }
+.world.zoomed .area-nav { opacity: 0; visibility: hidden; }
+.area-nav .cu-arrow { position: relative; width: 48px; height: 48px; }
+.area-nav .cu-arrow svg { width: 26px; height: 26px; }
+.area-nav .cu-arrow:disabled { visibility: hidden; }
+.area-nav .next-tag { bottom: calc(100% - 6px); }
+.area-sign {
+  position: relative; box-sizing: border-box; min-width: 176px; margin: 0; padding: 5px 18px 7px; text-align: center; white-space: nowrap;
+  border: 3px solid var(--ol); border-radius: 14px; background: linear-gradient(#e6b083, #c98a5e); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3), 0 4px 0 var(--ol);
+  color: #fff; text-shadow: var(--stroke-sm);
+}
+.area-sign::before, .area-sign::after {
+  content: ''; position: absolute; z-index: -1; top: 100%; left: 26px; width: 11px; height: calc(var(--slot) * 0.34);
+  border: 3px solid var(--ol); border-top: 0; border-radius: 0 0 4px 4px; background: #b98461;
+}
+.area-sign::after { left: auto; right: 26px; }
+.area-sign strong { display: block; font: 900 1.24rem/1.15 var(--font-game); }
+.area-sign small { display: block; font: 900 0.76rem/1.1 var(--font-game); }
+
+/* The shovel */
+.farm-place.digging .ghost { display: none; }
+.icon-btn.shovel svg { width: 36px; height: 36px; }
+.action-bar .shovel { width: 58px; height: 58px; border-radius: 18px; }
+.icon-btn.shovel:hover svg { transform: rotate(-12deg) translateY(2px); }
+.dig-bar { background: linear-gradient(#fff6df, #ffe2ae); padding: 0 10px 0 14px; white-space: nowrap; }
+.dig-bar[hidden] { display: none; }
+.dig-bar .shovel-icon { width: 38px; height: 38px; animation: dig 1.3s ease-in-out infinite; transform-origin: 20% 90%; }
+.dig-bar strong { font-size: 1.1rem; }
+@keyframes dig { 0%, 100% { transform: none; } 45% { transform: rotate(-14deg) translate(-2px, 3px); } }
+.world.digging .slot:is([data-id], .growing) button, .farm-place.digging .tile-btn {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 32 32'%3E%3Cg stroke='%233b2a22' stroke-linejoin='round' stroke-linecap='round' fill='none'%3E%3Cpath d='M17.5 14.5 24.6 7.4M21.8 4.6 27.4 10.2' stroke-width='6.2'/%3E%3Cpath d='M17.5 14.5 24.6 7.4' stroke='%23e0a26c' stroke-width='2.2'/%3E%3Cpath d='M21.8 4.6 27.4 10.2' stroke='%23ff9fb8' stroke-width='2.2'/%3E%3Cpath d='M12.2 11.6 20.4 19.8C20 24.6 12.6 29 4.4 27.6 3 19.4 7.4 12 12.2 11.6Z' fill='%23e3ebf4' stroke-width='2.4'/%3E%3C/g%3E%3C/svg%3E") 5 31, pointer;
+}
+.world.digging .slot[data-id] button:hover .plant { animation: loose 0.26s ease-in-out infinite alternate; transform-origin: 50% 96%; }
+@keyframes loose { from { transform: rotate(-3deg); } to { transform: rotate(3deg) translateY(-3px); } }
+.slot.sure [data-plant] { outline: 3.5px dashed #e4513d; outline-offset: 3px; }
+.slot.sure .plant-tip { opacity: 1; background: #ffe3dc; }
+.dug { position: absolute; z-index: 12; pointer-events: none; }
+.dug > svg { display: block; width: 100%; height: 100%; transform-origin: 50% 80%; animation: dug-up 0.9s cubic-bezier(0.3, 0.6, 0.6, 1) both; }
+@keyframes dug-up {
+  30% { transform: translate(calc(var(--side) * 12px), -44px) rotate(calc(var(--side) * 14deg)); opacity: 1; }
+  100% { transform: translate(calc(var(--side) * 54px), 56px) rotate(calc(var(--side) * 82deg)) scale(0.7); opacity: 0; }
+}
+.dug i {
+  position: absolute; left: calc(50% - 5px); bottom: 12%; width: 10px; height: 8px; border-radius: 45% 55% 50% 50%;
+  background: #8a5a3f; border: 1.5px solid var(--ol); animation: crumb 0.75s ease-out both;
+}
+@keyframes crumb { 40% { transform: translate(calc(var(--x) * 0.7), var(--y)); opacity: 1; } 100% { transform: translate(var(--x), 24px); opacity: 0; } }
 
 /* ==========================================================================
    Pets wandering the lawn
@@ -358,7 +441,7 @@ h3 { font-size: 1.05rem; margin-bottom: 6px; }
 .timer-chip.break .clock { color: #2f78c4; }
 
 .garden-note {
-  position: absolute; z-index: 19; right: 16px; bottom: 22px; max-width: min(340px, 28vw);
+  position: absolute; z-index: 19; right: 16px; bottom: 22px; max-width: min(340px, calc(50vw - 356px)); text-wrap: balance;
   padding: 6px 12px; border-radius: 14px; border: 2.5px solid var(--ol); background: rgba(255, 253, 248, 0.9); box-shadow: 0 3px 0 var(--ol);
   font-size: 0.78rem; font-weight: 800; line-height: 1.35; color: var(--ol); cursor: help;
 }
@@ -382,6 +465,9 @@ h3 { font-size: 1.05rem; margin-bottom: 6px; }
 .toast.level { background: linear-gradient(#e6fcdc, #b5eda4); }
 .toast.pink { background: linear-gradient(#fff0f5, #ffc9db); }
 .toast.bad, .toast.sad { background: #ffe9e3; }
+.toast.soil { background: linear-gradient(#fff6e6, #f7dcbb); }
+.toast .shovel-icon { width: 30px; height: 30px; flex: none; }
+.toast .btn { pointer-events: auto; min-height: 34px; padding: 0.2em 0.9em; margin-left: 4px; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-16px) scale(0.85); } to { opacity: 1; transform: none; } }
 
 /* ==========================================================================
@@ -561,7 +647,17 @@ dialog.panel::backdrop { background: rgba(30, 20, 45, 0.5); backdrop-filter: blu
 .day h4 { margin: 0; font: 900 0.95rem var(--font-game); }
 .day span { font-size: 0.8rem; color: var(--ink-3); white-space: nowrap; }
 .day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px; }
+#dug-note { margin: 12px 4px; }
+.day li { position: relative; }
 .day li .plant { width: 46px; }
+.day li.out .plant { opacity: 0.4; filter: grayscale(0.5); }
+.day li button {
+  all: unset; position: absolute; right: -2px; bottom: 0; width: 22px; height: 22px; padding: 2px; cursor: pointer; border-radius: 50%;
+  border: 2px solid var(--ol); background: #fff8e8; transition: transform 0.12s ease;
+}
+.day li button:hover { transform: scale(1.18); }
+.day li button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 1px; }
+.day li button svg { display: block; width: 100%; height: 100%; }
 @media (max-width: 560px) { .day { grid-template-columns: 1fr; } }
 
 /* Settings */
@@ -697,7 +793,7 @@ button.plot-tag:focus-visible { outline: 3px solid var(--focus-ring); outline-of
 .closeup {
   --cu: clamp(96px, min(13vw, 25vh), 190px);
   position: absolute; z-index: 10; inset: 92px 20px 16px; display: grid;
-  grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr auto; align-items: center; gap: 6px 10px;
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto 1fr auto; align-items: center; gap: 6px 10px;
 }
 .closeup[hidden] { display: none; }
 .cu-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; }
@@ -721,7 +817,8 @@ button.plot-tag:focus-visible { outline: 3px solid var(--focus-ring); outline-of
 
 .cu-stage { position: relative; align-self: end; justify-self: center; width: min(100%, calc(var(--cu) * 6 + 80px)); padding-bottom: 8px; transform-origin: 50% 70%; }
 .cu-plants { list-style: none; margin: 0 0 calc(var(--cu) * -0.16); padding: 0 24px; position: relative; z-index: 1; display: grid; grid-template-columns: repeat(6, 1fr); align-items: end; }
-.cu-slot { position: relative; display: flex; flex-direction: column; align-items: center; animation: cu-in 0.45s cubic-bezier(0.3, 1.5, 0.6, 1) both; animation-delay: calc(var(--i) * 0.05s); }
+.cu-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
+.cu-plants.enter .cu-slot { animation: cu-in 0.45s cubic-bezier(0.3, 1.5, 0.6, 1) both; animation-delay: calc(var(--i) * 0.05s); }
 @keyframes cu-in { from { opacity: 0; transform: translateY(18px) scale(0.9); } to { opacity: 1; transform: none; } }
 .cu-plant { all: unset; cursor: pointer; display: block; width: var(--cu); max-width: 100%; border-radius: 18px; transition: transform 0.2s ease; }
 .cu-plant:hover { transform: translateY(-6px); }
@@ -747,6 +844,13 @@ button.plot-tag:focus-visible { outline: 3px solid var(--focus-ring); outline-of
 .cu-card span { display: block; font-size: 0.74rem; font-weight: 750; color: #7a6152; margin-top: 2px; }
 .cu-slot.empty .cu-card, .cu-slot.next .cu-card { opacity: 0.8; }
 .cu-slot.next .cu-card { background: linear-gradient(#ebffe4, #c7f0b8); }
+.cu-dig {
+  all: unset; position: absolute; right: -9px; top: -33px; width: 26px; height: 26px; padding: 3px; cursor: pointer; border-radius: 50%;
+  border: 2.5px solid var(--ol); background: #fffdf8; box-shadow: 0 3px 0 var(--ol); transition: transform 0.12s ease;
+}
+.cu-dig:hover { transform: scale(1.15) rotate(-8deg); background: #ffe2ae; }
+.cu-dig:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.cu-dig svg { display: block; width: 100%; height: 100%; }
 .cu-rare { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; border: 2px solid var(--ol); font: 900 0.68rem/1.4 var(--font-game); font-style: normal; color: var(--ol); }
 .cu-rare.golden { background: linear-gradient(#fff6c2, #ffd95e); }
 .cu-rare.rainbow { background: linear-gradient(90deg, #ffd1dc, #fff1b8, #d4f5d9, #d6ecff, #eadcff); }
@@ -783,7 +887,7 @@ button.plot-tag:focus-visible { outline: 3px solid var(--focus-ring); outline-of
 @keyframes heart-up { from { opacity: 0; transform: translate(-50%, 0) scale(0.4); } 20% { opacity: 1; } to { opacity: 0; transform: translate(calc(-50% + var(--x)), -90px) scale(1.1); } }
 
 /* Dewdrops */
-.dew {
+button.dew {
   all: unset; position: absolute; z-index: 5; top: 12%; right: 6%; width: clamp(16px, 28%, 30px); cursor: pointer;
   animation: dew-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1), dew-shine 2.4s ease-in-out 0.5s infinite; filter: drop-shadow(0 0 6px rgba(160, 225, 255, 0.95));
 }
@@ -822,6 +926,10 @@ button.plot-tag:focus-visible { outline: 3px solid var(--focus-ring); outline-of
   animation: petal-fall 16s linear infinite; display: none;
 }
 .world[data-sky='day'] .ambient .petal, .world[data-sky='dawn'] .ambient .petal { display: block; }
+.world[data-place='garden'][data-area='lavender'] .petal { background: #c9b0f5; }
+.world[data-place='garden'][data-area='maple'] .petal { width: 14px; height: 12px; background: #f5894a; }
+.world[data-place='garden'][data-area='maple'] .petal:nth-of-type(even) { background: #ffc857; }
+.world[data-place='garden'][data-area='snow'] .petal { display: block; width: 9px; height: 9px; border-radius: 50%; background: #fff; border-color: rgba(90, 110, 150, 0.35); }
 @keyframes petal-fall {
   0% { transform: translate(0, 0) rotate(0); opacity: 0; } 8% { opacity: 1; }
   50% { transform: translate(60px, 50vh) rotate(200deg); }
@@ -842,14 +950,24 @@ button.plot-tag:focus-visible { outline: 3px solid var(--focus-ring); outline-of
   .ambient .petal { display: none !important; }
 }
 @media (max-width: 860px) {
-  .closeup { --cu: clamp(84px, 24vw, 150px); inset: 84px 8px 12px; }
+  .closeup { --cu: clamp(84px, min(24vw, 15.5vh), 150px); inset: 84px 8px 12px; }
   .cu-plants { grid-template-columns: repeat(3, 1fr); row-gap: 10px; margin-bottom: 0; }
   .cu-planter { display: none; }
   .cu-arrow { width: 46px; height: 46px; }
   .cu-head h2 { font-size: 1.5rem; }
-  .cu-out span { display: none; }
+  .cu-out span, .cu-hint { display: none; }
   .cu-pets { display: none; }
   .cu-card { min-height: 64px; }
+}
+@media (max-width: 600px) { /* phones: room for both arrows, and the shovels stand next to the pots, not on the names */
+  .closeup { --cu: min(21vw, 15vh, 110px); inset: 84px 6px 12px; column-gap: 4px; }
+  .cu-plants { padding: 0; }
+  .cu-arrow { width: 40px; height: 40px; }
+  .cu-card { width: calc(100% - 6px); padding: 5px 2px 6px; }
+  .cu-card strong { font-size: 0.78rem; }
+  .cu-card span { font-size: 0.7rem; }
+  .cu-dig { top: -36px; right: -3px; }
+  .cu-stage { padding-bottom: 62px; } /* the zoom-out button stands there */
 }
 
 /* ==========================================================================
@@ -860,7 +978,7 @@ button.plot-tag:focus-visible { outline: 3px solid var(--focus-ring); outline-of
   .garden-note { display: none; }
 }
 @media (max-width: 860px) {
-  .world { --slot: clamp(34px, min(6.6vw, 8vh), 70px); }
+  .world { --slot: clamp(34px, min(6.6vw, 8vh), 70px); --beds: 228px; }
   .player { min-width: 0; }
   .player h1 { font-size: 1rem; }
   .sky-chip { display: none; }
@@ -868,7 +986,18 @@ button.plot-tag:focus-visible { outline: 3px solid var(--focus-ring); outline-of
   .menu-btn { width: 62px; height: 62px; font-size: 0.7rem; border-radius: 18px; }
   .menu-btn svg { width: 30px; height: 30px; }
   .world { --lane: 168px; }
-  .plots { left: 10px; right: 10px; bottom: 228px; top: 96px; }
+  .plots { left: 10px; right: 10px; top: 96px; }
   .gbtn.big { font-size: 1.05rem; height: 56px; }
   #change-seed { display: none; }
+  .action-bar .shovel { width: 52px; height: 52px; }
+  .world[data-place='garden']:has(.area-nav:not([hidden])) .next-step { display: none; } /* the sign needs that spot; the red numbers on the Farm and Kitchen signs say the same */
+}
+@media (max-width: 600px) { /* phones: the plots stand in one column */
+  .world { --slot: clamp(24px, min(13vw, (100vh - 440px) / 9), 62px); }
+  .plot-row { flex-direction: column-reverse; gap: 0; }
+  .plot-row[data-depth] { transform: none; margin-top: 0; }
+  .area-nav { bottom: calc(var(--beds) + var(--slot) * 9); }
+  .area-sign { min-width: 150px; }
+  .area-sign::before, .area-sign::after { display: none; }
+  .plot-tag { bottom: -6px; padding: 0 8px 1px; font-size: 0.68rem; box-shadow: 0 2px 0 var(--ol); } /* on the box, clear of the plants in front */
 }

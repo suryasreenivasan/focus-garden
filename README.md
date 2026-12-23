@@ -15,9 +15,9 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
 
 <p align="center"><b><a href="#install-unpacked">How to install</a></b> (with a step-by-step video) · <b><a href="#already-have-it-how-to-update">How to update</a></b> · <a href="https://suryasreenivasan.github.io/#trailer-focus-garden">Watch the trailer</a></p>
 
-<p align="center"><a href="https://suryasreenivasan.github.io/#trailer-focus-garden"><img src="docs/videos/trailer-preview.webp" width="640" alt="Moving preview of the Focus Garden trailer: the garden fills with plants, farm animals say hi, and cute food gets chopped, stirred and eaten. Click to play the full trailer."></a></p>
+<p align="center"><a href="https://suryasreenivasan.github.io/#trailer-focus-garden"><img src="docs/videos/trailer-preview.webp" width="640" alt="Moving preview of the Focus Garden trailer: a daisy blooms, 19 plants show up, a shovel digs one out, the garden fills and keeps going, farm animals say hi, and cute food gets chopped, flipped and eaten. Click to play the full trailer."></a></p>
 
-<p align="center"><b><a href="https://suryasreenivasan.github.io/#trailer-focus-garden">▶ Watch the trailer with sound</a></b> (68 seconds, all real gameplay) · <a href="docs/videos/trailer.mp4">video file</a></p>
+<p align="center"><b><a href="https://suryasreenivasan.github.io/#trailer-focus-garden">▶ Watch the trailer with sound</a></b> (71 seconds, all real gameplay) · <a href="docs/videos/trailer.mp4">video file</a></p>
 
 ## How it plays
 
@@ -25,7 +25,7 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
 2. **Plant & focus.** Choose a length (Sprint 15, Classic 25, Deep 50 or your own) and press Plant. Your plant grows live, minute by minute, and the pot smiles back at you. Tap the play button for calming sounds or your own music.
 3. **Distracting sites nap** while it grows. Open one and you see a cute page with your plant and the time left instead.
 4. **It blooms** when the timer ends: confetti, sparkles, **coins** (1 per focus minute, +5 for your first plant of the day, plus your pets' boosts), and a **sticker** the first time you grow a new kind. Sometimes it blooms **rare**. Then take a break.
-5. **Your garden grows.** Each plot holds 6 plants, and every level opens a new plot, up to 6 plots (36 plants). When they're full, your oldest plants rest in your journal to make room.
+5. **Your garden grows, and never fills up.** Each plot holds 6 plants, and a new plot opens for every 6 you grow (a little sooner on your first levels). Every 6 plots, a whole new part of the garden opens, like the Lily Pond or the Snowy Hill. Don't want a plant any more? Dig it up with the **shovel**, and your next one grows there.
 6. **Give up early and it wilts.** The pot looks a little sad, and the wilted plant goes in your journal (not your garden).
 
 New here? The first time you open Focus Garden, a short 7-step guide walks you through all of this, and the popup shows a quick 3-step intro. Open the guide again any time with the **?** button in the garden or the popup.
@@ -39,7 +39,7 @@ New here? The first time you open Focus Garden, a short 7-step guide walks you t
 
 What's new in each version: see the [changelog](CHANGELOG.md).
 
-- **7 plants to collect:** daisy, tulip, sunflower, cactus, fern, strawberry and a cherry blossom tree. Every plant is drawn in code from a random seed, so no two look exactly the same.
+- **19 plants to collect:** daisy, tulip, poppy, sunflower, lavender, cactus, fern, bluebell, succulent, toadstool, strawberry, rose, bamboo, pineapple, a flytrap, and four trees (cherry blossom, lemon, bonsai and a star tree). Every plant is drawn in code from a random seed, so no two look exactly the same.
 - **8 pots** with little faces, from terracotta to polka dot and golden. Buy them in the shop.
 - **8 pets** to adopt (Mochi Bunny, Lil Frog, Cloud Puff, Wish Star and more). Each has a **boost**: Mochi Bunny adds coins to every bloom, Puffy Chick helps in the morning, Berry Cat in the evening, Lil Frog sometimes doubles your coins, and Bumble Bun and Wish Star make rare plants more likely. Equip up to 3 (slots open at levels 1, 3 and 5). Pets level up from the focus minutes they help with, which makes their boosts stronger. They wander your garden, and tapping one shows its boost. Boosts only change coins, never your timer or your block list.
 - **Three places that need each other** (the farm and kitchen open at level 2): flowers grow the farm and bring honey for the kitchen, the farm feeds the kitchen, and the kitchen's food boosts your garden and makes compost for the farm. Walk between them with the signs on the right or keys **1**, **2** and **3**.
@@ -48,6 +48,8 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 - **A cooking game:** 30 dishes with faces. Chop, mix, stir and cook your way to 3 stars, with a mouse, touch or keyboard. Eating a dish makes your garden happier and gives a boost for your next sessions, like extra coins, faster crops or better odds of rare plants. The cooking game waits while you focus and tells you when to come back, so it's a break-time treat.
 - **Rare plants:** any plant can bloom **Golden** (×2 coins) or **Rainbow** (×3), and plants that bloom at night can come out **Moonlit** (×1.5). Collect them in the sticker book.
 - **Your garden:** a full-screen garden in a cozy game style, with a sky that follows your clock: sunrise, a smiling sun by day, a sunset, then a sleepy moon, stars and fireflies at night. Plants grow day and night (you can also keep it always day or always night). Planter plots, butterflies, a level bar, your coins, and buttons for the shop, pets, stickers, journal, music and settings. Press **F** or the corner button for full screen. Garden **levels** go from *Seed Sitter* to *Master Botanist*.
+- **A garden with no end:** plots keep opening for as long as you keep growing, and every plant keeps its own spot. After the Meadow come the Lily Pond, Blossom Hill, the Lavender Field, Maple Wood and the Snowy Hill, each with its own scenery by day and by night. Walk between them with the arrows on the sign, the **←** **→** keys or a swipe.
+- **A shovel** for plants you don't want: press the shovel button (or **D**) and tap the plant. You can undo it, rare plants ask twice, and anything you dug up can be put back from the journal. It still counts for your level, streaks and stickers. The farm has a shovel too, for crops.
 - **Zoom in on your plots:** tap a plant (or press **Z**) and the camera flies into its plot, with a name card for every plant: what it is, how long you focused, when it bloomed and whether it's rare. Arrows move between plots. Tap a plant and it wiggles, sends up hearts and says hi.
 - **A garden that feels alive:** birds fly over, petals drift by, a ladybug crawls along the grass, shooting stars cross the night sky, and your pets show little emotes. Between sessions, tap the **dewdrops** that appear on your plants for a bonus coin (up to 5 a day; never during focus).
 - **Garden sounds:** a breeze and birdsong by day, crickets and an owl at night, while the garden tab is open and in front. Toggle them with the speaker button or **S**. They pause while your focus music plays.
@@ -66,6 +68,11 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 | <img src="docs/screenshots/farm-barnyard.png" alt="The farm: a red barn, a windmill and a white fence, with Nugget the chicken, Mochi the cow and Puff the sheep in the pasture above a field of crops"> | <img src="docs/screenshots/kitchen.png" alt="The kitchen: a smiling fridge, a pink pot on the stove, a menu board, shelves of ingredients and a chicken in a chef's hat"> |
 | <img src="docs/screenshots/farm-focus.png" alt="The farm during a focus session: a timer with a growing flower at the top, and crops whose labels count down with it"> | <img src="docs/screenshots/ingredient.png" alt="The card for a tomato: how to get more, and the dishes it makes with what you still need for each one"> |
 | <img src="docs/screenshots/cooking.png" alt="The chopping round: a smiling knife above a lettuce on a cutting board with dashed lines to cut along"> | <img src="docs/screenshots/dish.png" alt="A finished Garden Salad with its stars, its boost, and buttons to eat it now or save it"> |
+
+| The Lily Pond | The shovel |
+| --- | --- |
+| <img src="docs/screenshots/area-pond.png" alt="The Lily Pond: ducks, water lilies and reeds behind the fence, two full plots, and signs that say when the next plots open"> | <img src="docs/screenshots/shovel.png" alt="Digging up a plant: a cactus pops out of its spot with crumbs of soil, and a bar at the bottom says Tap a plant to dig it up"> |
+| <img src="docs/screenshots/area-lavender.png" alt="The Lavender Field: rows of purple lavender on the hills, a cottage with a purple roof, and six plots full of plants"> | <img src="docs/screenshots/area-snow.png" alt="The Snowy Hill at night: snowy pine trees and a snowman behind the fence, with moonlight on six full plots"> |
 
 <p align="center"><img src="docs/screenshots/zoom.png" width="820" alt="Zoomed in on plot 1: six big potted plants in a row, each with a wooden name card showing its kind, minutes of focus and date, a plant saying hi in a speech bubble, and pets sitting by the planter"></p>
 
@@ -139,7 +146,7 @@ Then press the reload arrow ↻ on Focus Garden's card in `chrome://extensions`.
 - **My garden is empty.** The new version was probably loaded from a different folder, so you may see two Focus Gardens in `chrome://extensions`. Don't remove the old one: it still has your garden. Copy the new files into *its* folder, reload it, then remove the new, empty one.
 - **The version number didn't change.** The files probably went one folder too deep. `manifest.json` should be directly inside the folder from step 2, replacing the old one.
 - **Want a copy of your data first?** Garden → **Settings** (the gear) → **Download my data (JSON)**. It's a record for you to keep; Focus Garden can't load it back in yet.
-- **What's new in 1.5?** The farm and kitchen are now places you walk to, with the signs on the right of your garden. They open at level 2, so if you've grown 3 plants they're ready right away, and everything on your farm is kept. Press **?** in the garden to see the new guide.
+- **What's new in 1.6?** Your garden never fills up any more. If you've grown lots of plants, the oldest ones used to be only in your journal: they're all back in your garden, each in its own spot. There are 12 new seeds in the shop, and a shovel for plants you don't want.
 
 </details>
 
@@ -182,10 +189,10 @@ background.js (service worker)              ← timer, blocking rules, history
 chrome.storage.local                        ← single source of truth; pages re-render on change
 ```
 
-- `lib/plants.js` draws every plant and pot as SVG from its species, a random seed, its pot and how grown it is (0–1). The popup and the blocked page redraw it as the session goes on.
+- `lib/plants.js` draws every plant and pot as SVG from its species, a random seed, its pot and how grown it is (0–1). The popup and the blocked page redraw it as the session goes on. `lib/more-plants.js` has 12 of the plants, and `lib/plant-parts.js` the leaves, stems and faces they all share.
 - `lib/catalog.js` lists the seeds, pots, prices and garden levels.
-- `lib/game.js` holds the game rules: plots per level, pet slots, pet boosts and levels, rare plants, the sky by time of day, and the coins for each bloom (with the line-by-line breakdown the popup shows). It has no Chrome calls, so the tests can check it with fixed random numbers.
-- `lib/squishies.js` lists and draws the pets.
+- `lib/game.js` holds the game rules: when plots and new parts of the garden open, which spot every plant stands on, pet slots, pet boosts and levels, rare plants, the sky by time of day, and the coins for each bloom (with the line-by-line breakdown the popup shows). It has no Chrome calls, so the tests can check it with fixed random numbers.
+- `lib/squishies.js` lists and draws the pets. `lib/area-art.js` draws what's behind the fence in each part of the garden.
 - `lib/farm.js` holds the farm and kitchen rules (crops, animals, recipes, boosts, happiness), also with no Chrome calls. `lib/farm-art.js` draws every crop, animal and dish as SVG. `scripts/farm.js` is the farm, `scripts/kitchen.js` is the kitchen, `styles/places.css` is how both look, `scripts/garden.js` walks you between the places, and `scripts/cooking.js` is the cooking game.
 - `scripts/offscreen.js` is the sound engine: rain, waves, birds, chimes and the fire are built from filtered noise and oscillators. `lib/tracks.js` stores your own music files in IndexedDB.
 - `lib/stats.js` turns the history into streaks, totals and per-day numbers.
@@ -197,8 +204,9 @@ No build step and no dependencies. Edit the files, then press the reload icon on
 
 - `dev/preview.html` shows every plant at every growth stage, plus every pot and every pet. Serve the folder (`python -m http.server`) and open `/dev/preview.html`.
 - `dev/make_icons.py` redraws the toolbar icons (needs Python and Pillow).
-- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: the first-run guide and intro, picking and buying seeds, coins and the game rules (boosts, rare plants, plots, the sky), blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the garden's plots and panels, adopting and equipping pets, focus sounds and your own music, allowed music sites, napping tabs coming back, settings and the night sky. It uses only Python's standard library and takes 4 to 6 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
+- `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: the first-run guide and intro, picking and buying seeds, coins and the game rules (boosts, rare plants, plots, the sky), blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the garden's plots and panels, walking between parts of the garden, digging plants up and putting them back, adopting and equipping pets, focus sounds and your own music, allowed music sites, napping tabs coming back, settings and the night sky. It uses only Python's standard library and takes 4 to 6 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
 - `dev/farm_test.py` checks the three places, the farm, the kitchen and the cooking game (it really plays a dish) in about a minute. It can run at the same time as the other test. Add `shots` to re-take the farm and kitchen screenshots.
+- `dev/garden_test.py` checks the garden that never fills up, its six parts, the shovel and all 19 plants in about a minute. Add `shots` to re-take the pictures of the garden's parts.
 - `dev/update_test.py` plays a little in every older version, updates it while a flower is growing, and checks that nothing got lost. It takes about a minute.
 - To debug the service worker, click **service worker** on the extension's card.
 

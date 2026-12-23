@@ -23,7 +23,7 @@
           <stop offset="0" stop-color="var(--sky-top)"/><stop offset="1" stop-color="var(--sky-bottom)"/>
         </linearGradient>
         <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="var(--grass)"/><stop offset="1" stop-color="var(--grass-2)"/>
+          <stop offset="0" stop-color="var(--lawn)"/><stop offset="1" stop-color="var(--lawn-2)"/>
         </linearGradient>
       </defs>
       <rect width="1200" height="640" fill="url(#sky)"/>
@@ -37,13 +37,15 @@
         <path class="cloud-a" d="M300 128 c-30 0 -30 -38 0 -38 c4 -30 50 -34 58 -6 c22 -10 46 6 40 26 c20 4 16 18 -2 18Z"/>
         <path class="cloud-b" d="M820 84 c-24 0 -24 -30 0 -30 c4 -24 40 -26 46 -4 c18 -8 36 4 32 20 c16 4 12 14 -2 14Z"/>
       </g>
-      <path d="M0 210 C140 140 260 160 380 195 C520 130 640 140 780 190 C900 140 1050 130 1200 180 V640 H0Z" fill="var(--hill-far)"/>
-      <g fill="var(--tree)" stroke="#5a3f33" stroke-width="3">
+      <path id="hill-far" d="M0 210 C140 140 260 160 380 195 C520 130 640 140 780 190 C900 140 1050 130 1200 180 V640 H0Z" fill="var(--far)"/>
+      <g class="trees" fill="var(--leaf)" stroke="#5a3f33" stroke-width="3">
         <rect x="286" y="168" width="8" height="34" fill="var(--trunk)"/><circle cx="290" cy="160" r="22"/>
         <rect x="1028" y="160" width="8" height="34" fill="var(--trunk)"/><circle cx="1032" cy="150" r="26"/>
         <rect x="1070" y="176" width="7" height="24" fill="var(--trunk)"/><circle cx="1073" cy="170" r="16"/>
       </g>
-      <path d="M0 260 C180 210 330 230 500 255 C700 210 880 220 1200 250 V640 H0Z" fill="var(--hill-near)"/>
+      <path id="hill-near" d="M0 260 C180 210 330 230 500 255 C700 210 880 220 1200 250 V640 H0Z" fill="var(--near)"/>
+      <!-- What's behind the fence in this part of the garden (lib/area-art.js) -->
+      <g class="decos" id="decos" stroke="#5a3f33" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></g>
       <g class="fence" stroke="#5a3f33" stroke-width="3" fill="var(--fence)">
         <rect x="-9" y="262" width="1218" height="9" rx="4"/><rect x="-9" y="282" width="1218" height="9" rx="4"/>
         <g id="posts"></g>
@@ -79,8 +81,14 @@
     <!-- The bees turn every flower you grow into honey for the kitchen. -->
     <button type="button" class="hive" id="hive" data-in="garden" hidden></button>
 
-    <!-- Plots: six raised beds that open as your garden levels up. -->
+    <!-- Plots: raised beds for six plants each. A new one opens every six plants, and there is no last one. -->
     <section class="plots" id="bed" data-in="garden" aria-label="Your garden plots" tabindex="-1"></section>
+    <!-- The sign on the fence: every six plots, a new part of the garden opens. -->
+    <nav class="area-nav" id="area-nav" data-in="garden" aria-label="Parts of your garden" hidden>
+      <button type="button" class="cu-arrow prev" id="area-prev"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M19.5 7 10.5 16l9 9" fill="none" stroke="#3b2a22" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="next-tag" aria-hidden="true" hidden></span></button>
+      <p class="area-sign" id="area-sign" aria-live="polite"></p>
+      <button type="button" class="cu-arrow next" id="area-next"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M12.5 7l9 9-9 9" fill="none" stroke="#3b2a22" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="next-tag" aria-hidden="true" hidden></span></button>
+    </nav>
     <div class="pet-lane" id="pet-lane" data-in="garden" aria-label="Your pets"></div>
 
     <!-- Close-up: the camera zooms into one plot so you can see every plant up close. -->
@@ -142,7 +150,7 @@
         <div class="dock-top"><p id="farm-msg" role="status" aria-live="polite"></p><span class="compost" id="compost" hidden></span></div>
         <div class="dock-row" id="seed-dock">
           <ul class="seed-tray" id="seed-tray" aria-label="Seeds"></ul>
-          <div class="dock-acts"><button type="button" class="btn btn-secondary" id="plant-all">Plant all</button><button type="button" class="btn btn-primary" id="harvest-all">Harvest all</button></div>
+          <div class="dock-acts"><button type="button" class="btn btn-secondary" id="plant-all">Plant all</button><button type="button" class="btn btn-primary" id="harvest-all">Harvest all</button><button type="button" class="icon-btn shovel" id="farm-shovel" aria-pressed="false" aria-label="Shovel: dig up a crop" title="Shovel: dig up a crop (D)"></button></div>
         </div>
         <div class="critter-card" id="critter-card" role="group" aria-label="Animal care" hidden></div>
       </div>
@@ -302,6 +310,8 @@
         <span class="timer-text"><strong id="timer-label"></strong><span id="timer-clock" class="clock"></span></span>
         <span class="timer-note" id="timer-note" data-in="farm kitchen"></span>
       </div>
+      <button type="button" class="icon-btn shovel" id="shovel" data-in="garden" aria-label="Shovel: dig up plants you don't want" title="Shovel: dig up a plant (D)"></button>
+      <div class="timer-chip dig-bar" id="dig-bar" data-in="garden" hidden><strong id="dig-text">Tap a plant to dig it up</strong><button type="button" class="gbtn green small" id="dig-done">Done</button></div>
     </div>
     <p class="garden-note" id="meadow-foot" data-in="garden"></p>
     <div class="walk" id="walk" aria-hidden="true"></div>
@@ -465,6 +475,7 @@
           <tbody></tbody>
         </table>
       </div>
+      <p class="muted small" id="dug-note" hidden>A plant with a shovel was dug up. Tap the shovel to put it back in your garden.</p>
       <div id="days"></div>
       <button type="button" class="btn btn-secondary" id="more" hidden>Show older days</button>
     </div>
@@ -604,7 +615,7 @@
           <div class="tour-text">
             <p class="tour-step">Step 4 of 7</p>
             <h3>Earn coins and level up</h3>
-            <p>Every bloom earns <strong>coins</strong> and XP. Spend coins in the <strong>Shop</strong> on seeds and pots. Each level opens a new plot with room for 6 more plants, and lucky blooms come out <strong>Golden</strong>, <strong>Rainbow</strong> or <strong>Moonlit</strong> for extra coins. Between sessions, tap the <strong>dewdrops</strong> that appear on your plants for a bonus coin.</p>
+            <p>Every bloom earns <strong>coins</strong> and XP. Spend coins in the <strong>Shop</strong> on seeds and pots. Lucky blooms come out <strong>Golden</strong>, <strong>Rainbow</strong> or <strong>Moonlit</strong> for extra coins. New plots keep opening, so your garden <strong>never fills up</strong>, and the <strong>shovel</strong> digs up plants you don't want. Between sessions, tap the <strong>dewdrops</strong> that appear on your plants for a bonus coin.</p>
           </div>
         </li>
         <li class="tour-page" data-art="farm">

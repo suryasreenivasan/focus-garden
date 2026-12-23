@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP, close as close_browser, launch
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OLD = {"1.0.0": "5f41bc5", "1.1.0": "242884f", "1.2.0": "2517039", "1.3.0": "edbd668", "1.4.0": "113578c"}
+OLD = {"1.0.0": "5f41bc5", "1.1.0": "242884f", "1.2.0": "2517039", "1.3.0": "edbd668", "1.4.0": "113578c", "1.5.0": "28bb78a"}
 NEW = json.load(open(os.path.join(SRC, "manifest.json"), encoding="utf-8"))["version"]
 # What to do in each version, on top of growing a flower. (The first one had no shop.)
 SHOP = [{"type": "buy", "kind": "seed", "id": "cactus"}, {"type": "buy", "kind": "pot", "id": "mint"}]
@@ -22,6 +22,8 @@ PLAY = {
     "1.4.0": SHOP + [{"type": "buy", "kind": "pet", "id": "bunny"}, {"type": "buyAnimal", "kind": "fish"}, {"type": "keepAsPet", "id": "starter", "on": True},
                      {"type": "plantCrop", "tile": 0, "crop": "carrot"}, {"type": "plantCrop", "tile": 2, "crop": "wheat"}, {"type": "cook", "recipe": "toast", "stars": 3}],
 }
+# Since 1.5 the farm starts empty, and the first chick is free.
+PLAY["1.5.0"] = [{"type": "buyAnimal", "kind": "chicken"}] + [{**m, "id": "first animal"} if m["type"] == "keepAsPet" else m for m in PLAY["1.4.0"]]
 sys.stdout.reconfigure(encoding="utf-8")
 fails = []
 
@@ -109,7 +111,8 @@ try:
           const history = Array.from({length: 7}, (_, i) => ({ id: 'old' + i, species: ['daisy', 'tulip', 'cactus'][i %% 3], seed: i + 3, startedAt: n - (9 - i) * 864e5, endedAt: n - (9 - i) * 864e5 + 15e5, minutes: 25, focusedMinutes: i === 6 ? 4 : 25, status: i === 6 ? 'wilted' : 'grown', ...(%s ? { pot: 'pink' } : {}) }));
           await chrome.storage.local.set({ history, welcomeDismissed: true, settings: { ...settings, focusMinutes: 40, blocklist: ['example.com', 'youtube.com'] }, ...(%s ? { coins: 400 } : {}) }); })()""" % (("false", "false") if v == "1.0.0" else ("true", "true")))
         ok = send({"type": "start", "kind": "focus", "minutes": 25})["ok"] and finish(s, sw)
-        said = [send(m) for m in PLAY[v]]
+        first = lambda: c.eval(s, "chrome.storage.local.get('farm').then(d => d.farm.animals[0].id)")
+        said = [send({**m, "id": first()} if m.get("id") == "first animal" else m) for m in PLAY[v]]
         ok = ok and all(r["ok"] for r in said)
         ok = send({"type": "start", "kind": "focus", "minutes": 50})["ok"] and ok  # still growing while the update happens
         before[v] = c.eval(s, "chrome.storage.local.get(null)")
@@ -152,7 +155,7 @@ try:
         ok = finish(p, sw)
         after = c.eval(p, "import('/lib/store.js').then(m => m.loadAll())")
         grew = "farm" not in was or ([t and t["min"] for t in after["farm"]["patch"] if t] == [t["min"] + 50 for t in was["farm"]["patch"] if t] and after["farm"]["animals"][0]["age"] == was["farm"]["animals"][0]["age"] + 50)
-        check(ok and len(after["history"]) == len(was["history"]) + 1 and after["coins"] > now["coins"] and after["farm"]["pantry"]["honey"] == 1 and grew, f"{v}: and it blooms (+{after['coins'] - now['coins']} coins, 1 honey)")
+        check(ok and len(after["history"]) == len(was["history"]) + 1 and after["coins"] > now["coins"] and after["farm"]["pantry"]["honey"] == now["farm"]["pantry"].get("honey", 0) + 1 and grew, f"{v}: and it blooms (+{after['coins'] - now['coins']} coins, 1 honey)")
 
     errs = [f"{pages[e['sessionId']]}: " + e["params"]["exceptionDetails"].get("exception", {}).get("description", "")[:300] for e in c.events if e.get("method") == "Runtime.exceptionThrown" and e.get("sessionId") in pages]
     check(not errs, f"no uncaught exceptions {errs or ''}")

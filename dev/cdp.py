@@ -1,5 +1,5 @@
 """Minimal Chrome DevTools Protocol client (stdlib only) for testing the extension in Edge."""
-import base64, json, os, shutil, socket, struct, subprocess, sys, time, urllib.request
+import base64, io, json, os, shutil, socket, struct, subprocess, sys, time, urllib.request
 
 EDGE = os.environ.get("BROWSER", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
@@ -109,7 +109,7 @@ def launch(ext, profile, headless=True):
         if headless:
             args.append("--headless=new")
         p = subprocess.Popen(args + ["about:blank"], env={**os.environ, "TEMP": temp, "TMP": temp})
-        for _ in range(60):
+        for _ in range(180):  # up to a minute and a half: a busy computer needs it
             try:
                 port, path = open(active).read().split()[:2]
                 return p, f"ws://127.0.0.1:{port}{path}"
@@ -118,6 +118,21 @@ def launch(ext, profile, headless=True):
         subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
         time.sleep(2)
     raise RuntimeError("edge did not start")
+
+
+def save_picture(path, data):
+    """Save a screenshot for the README. With Pillow installed it gets a palette of 256 colours, which makes these flat drawings about three times smaller."""
+    raw = base64.b64decode(data)
+    try:
+        from PIL import Image
+        buf, im = io.BytesIO(), Image.open(io.BytesIO(raw)).convert("RGB")
+        colours = Image.new("P", (1, 1))  # half of them for the soft skies, half for the small bright things
+        colours.putpalette([v for method in (Image.Quantize.MEDIANCUT, Image.Quantize.MAXCOVERAGE) for v in im.quantize(128, method=method).getpalette()[:384]])
+        im.quantize(palette=colours, dither=Image.Dither.FLOYDSTEINBERG).save(buf, "PNG", optimize=True)
+        raw = min(raw, buf.getvalue(), key=len)
+    except ImportError:
+        pass
+    open(path, "wb").write(raw)
 
 
 def close(proc, ws_url, profile):
