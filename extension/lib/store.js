@@ -7,6 +7,9 @@ import { normalizeFarm, cleanName } from './farm.js';
 // Shared storage helpers. Everything Focus Garden knows lives in chrome.storage.local
 // on this computer: there is no server, account or analytics of any kind.
 
+/** The same number as in both manifest.json files. Pages use it to see if background.js is as new as they are. */
+export const VERSION = '1.8.0';
+
 export const DEFAULT_BLOCKLIST = [
   'youtube.com',
   'tiktok.com',
@@ -57,9 +60,18 @@ export const LIMITS = { minFocus: 1, maxFocus: 180, minBreak: 1, maxBreak: 60 };
  *   farm       : crops, animals, ingredients, dishes, food boosts and happiness (see lib/farm.js)
  *   decor      : (before v1.2) { owned, placed } squishies placed around the garden; read once to
  *                give older gardens their pets
+ *   arrived    : { from: 'copy'|'file', at, songs }  a garden that just moved in, until you've seen the welcome (lib/move.js)
+ *   movedFrom  : { [id of an old copy]: when its garden moved in, or 0 if you kept the one here }
+ *   lastVersion: the version that ran last, to notice an update
+ *   reopen     : [{ id, url }] napping tabs, a note that loadAnew() leaves for background.js
  */
-export async function loadAll() {
-  const data = await chrome.storage.local.get(['settings', 'session', 'history', 'cycle', 'lastResult', 'coins', 'unlocked', 'choice', 'pets', 'decor', 'music', 'farm']);
+export async function loadAll(also = []) { // `also`: anything else you need to know about the same moment
+  const data = await chrome.storage.local.get(['settings', 'session', 'history', 'cycle', 'lastResult', 'coins', 'unlocked', 'choice', 'pets', 'decor', 'music', 'farm', ...also]);
+  return { ...upgrade(data), ...Object.fromEntries(also.map((key) => [key, data[key]])) };
+}
+
+/** Whatever version saved this garden, fill in what it didn't know about yet. */
+export function upgrade(data) {
   const history = Array.isArray(data.history) ? data.history : [];
   const unlocked = {
     seeds: [...new Set([...STARTER.seeds, ...(data.unlocked?.seeds || [])])].filter((id) => SEED_IDS.includes(id)),
@@ -140,4 +152,43 @@ export function originsFor(domain) {
 
 export function sendMessage(msg) {
   return chrome.runtime.sendMessage(msg);
+}
+
+/** The page behind a napping tab. That tab shows blocked.html#<original address>, and the address is exactly as it was. */
+export function originalFrom(url) {
+  const nap = `${chrome.runtime.getURL('blocked.html')}#`;
+  const original = url?.startsWith(nap) ? url.slice(nap.length) : '';
+  return /^https?:\/\//i.test(original) ? original : null;
+}
+
+/**
+ * Is background.js there, and as new as this page? Two things can go wrong after an update:
+ * - Browsers sometimes start it a moment too early, while the old version is still being cleared away. Then nothing it
+ *   does works. It ends after half a minute, and the next tab you switch to starts it properly.
+ * - If you put in new files and only restart the browser, it goes on running the old one, which it has stored.
+ * Loading everything once more helps in both cases, so our pages don't wait and do that.
+ */
+export async function reviveBackground(patience) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (const end = Date.now() + patience; Date.now() < end; await wait(250)) {
+    const answer = await Promise.race([chrome.runtime.sendMessage({ type: 'version' }).catch(() => null), wait(1000)]);
+    if (answer === VERSION) return;
+    if (answer) break; // it's an old one
+  }
+  const [version, at] = (localStorage.getItem('revived') || '').split(' ');
+  if (version === VERSION && Date.now() - at < 60_000) return; // just tried that
+  localStorage.setItem('revived', `${VERSION} ${Date.now()}`);
+  await loadAnew();
+}
+
+/**
+ * Load everything anew. That closes our tabs, also the ones that are napping, so background.js gets a note to open
+ * those again. If there's a note already, it never got to it, and then those tabs still count.
+ */
+export async function loadAnew() {
+  const { reopen = [] } = await chrome.storage.local.get('reopen');
+  const tabs = await chrome.tabs.query({ url: `${chrome.runtime.getURL('blocked.html')}*` }).catch(() => []);
+  const napping = tabs.map((t) => ({ id: t.id, url: originalFrom(t.url) })).filter((t) => t.url);
+  await chrome.storage.local.set({ reopen: [...napping, ...reopen.filter((old) => !napping.some((t) => t.url === old.url))] });
+  chrome.runtime.reload();
 }

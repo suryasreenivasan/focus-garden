@@ -1,4 +1,4 @@
-import { loadAll, saveSettings, saveChoice, sendMessage, normalizeDomain, originsFor, LIMITS, PRESETS } from '../lib/store.js';
+import { loadAll, saveSettings, saveChoice, sendMessage, reviveBackground, normalizeDomain, originsFor, LIMITS, PRESETS } from '../lib/store.js';
 import { plantSVG, potOnlySVG, speciesName, PLANT_DEFS } from '../lib/plants.js';
 import { SEEDS, POTS, levelInfo, legacyPot } from '../lib/catalog.js';
 import { computeStats, lastDays, dayKey, formatMinutes, formatClock } from '../lib/stats.js';
@@ -12,6 +12,7 @@ import { animalSVG, itemSVG, dishSVG, hiveSVG, beeSVG } from '../lib/farm-art.js
 import { initFarm, renderFarm, farmOpen, farmNews, farmShovel, gardenMood, renameAnimal } from './farm.js';
 import { initKitchen, renderKitchen, nextStep, find } from './kitchen.js';
 import { startVisitors, settle, greet, shoo } from './visitors.js';
+import { initMoving, renderMoving } from './moving.js';
 import {
   PLOT_SIZE, plotsFor, plotOpensAt, AREA_PLOTS, AREAS, areaOf, areaName, gardenSpots, isDug, PET_SLOT_LEVELS, petLevel, PET_BOOSTS, boostText,
   VARIANTS, skyPhase, skyArc, DEW_PER_DAY, dewLeft,
@@ -64,12 +65,23 @@ const SKY_TEXT = {
 
 // ---------- data ----------
 
+const MOVING = ['offer', 'otherGarden', 'updated']; // see background.js and moving.js
+
+/** Another garden, or none: forget what was on screen and what the shovel could still undo. */
+function lookAfresh() {
+  seenIds = area = followed = null;
+  digs.length = 0;
+  leaveCloseup();
+  if (location.hash.startsWith('#plot-')) history.replaceState(null, '', placeURL());
+}
+
 async function refresh() {
-  state = await loadAll();
-  const { welcomeDismissed, dew, gardenSound } = await chrome.storage.local.get(['welcomeDismissed', 'dew', 'gardenSound']);
-  soundOn = gardenSound !== false; // on unless you turned it off
-  state.welcomeDismissed = !!welcomeDismissed;
-  dewToday = dewLeft(dew, dayKey(Date.now()));
+  const next = await loadAll(['welcomeDismissed', 'dew', 'gardenSound', 'arrived']);
+  Object.assign(next, await chrome.storage.session.get(MOVING));
+  if (state && state.history[0]?.id !== next.history[0]?.id && (state.history.length || next.arrived)) lookAfresh(); // it's a different garden
+  state = next;
+  soundOn = state.gardenSound !== false; // on unless you turned it off
+  dewToday = dewLeft(state.dew, dayKey(Date.now()));
   if (state.session?.kind === 'focus' || !dewToday) dewOn.clear();
   granted = new Set();
   for (const d of state.settings.blocklist) {
@@ -104,6 +116,7 @@ function render() {
   renderSkySetting();
   renderMusic();
   renderWelcome();
+  renderMoving(state, state.settings.blocklist.some((d) => !granted.has(d)));
   renderSound();
   celebrate();
 }
@@ -574,6 +587,13 @@ async function zoomTo(n, spotId) {
       sayHi(li);
     }
   }
+}
+
+/** Leave the close-up at once, without the flight back. */
+function leaveCloseup() {
+  zoomPlot = null;
+  $('closeup').hidden = true;
+  $('garden').classList.remove('zoomed');
 }
 
 async function zoomOut() {
@@ -1157,7 +1177,7 @@ $('picker').addEventListener('close', () => { // ask afresh next time
 
 // Some panels are things you open in the farm or the kitchen, so opening one takes you there first.
 const PANEL_PLACE = { adopt: 'farm', cookbook: 'kitchen', fridge: 'kitchen', 'pantry-panel': 'kitchen' };
-const PANELS = [...Object.keys(PANEL_PLACE), 'picker', 'shop', 'pets', 'stickers', 'journal', 'music', 'settings', 'welcome'];
+const PANELS = [...Object.keys(PANEL_PLACE), 'picker', 'shop', 'pets', 'stickers', 'journal', 'music', 'settings', 'welcome', 'load'];
 
 function openPanel(id, scrollTo) {
   const dialog = $(id);
@@ -1216,11 +1236,7 @@ function goTo(to, { push = true, instant = false } = {}) {
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   setDigging(false);
   farmShovel(false);
-  if (zoomPlot !== null) { // leave the close-up behind
-    zoomPlot = null;
-    $('closeup').hidden = true;
-    $('garden').classList.remove('zoomed');
-  }
+  leaveCloseup();
   place = to;
   if (push && location.hash !== `#${to}`) history.pushState(null, '', placeURL());
   clearTimeout(walkTimer);
@@ -1381,15 +1397,15 @@ $('welcome').addEventListener('keydown', (e) => {
 });
 $('open-help').addEventListener('click', () => openPanel('welcome'));
 
-$('grant').addEventListener('click', async () => {
+document.querySelectorAll('[data-grant]').forEach((button) => button.addEventListener('click', async () => {
   // permissions.request must run directly inside the click, before any other await.
   const ok = await chrome.permissions.request({ origins: state.settings.blocklist.flatMap(originsFor) });
   if (ok) {
-    $('welcome').close();
+    button.closest('dialog').close();
     toast('<span>Permission given! Blocked websites will now show your plant and timer.</span>');
   }
   refresh();
-});
+}));
 $('welcome').addEventListener('close', () => chrome.storage.local.set({ welcomeDismissed: true }));
 
 // ---------- toasts ----------
@@ -2006,14 +2022,6 @@ $('s-auto').addEventListener('change', async () => {
 
 // ---------- data ----------
 
-$('export').addEventListener('click', async () => {
-  const data = await chrome.storage.local.get(null);
-  const blob = new Blob([JSON.stringify({ app: 'Focus Garden', exportedAt: new Date().toISOString(), ...data }, null, 2)], { type: 'application/json' });
-  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `focus-garden-${dayKey(Date.now())}.json` });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-});
-
 $('reset').addEventListener('click', () => $('reset-dialog').showModal());
 $('reset-dialog').addEventListener('close', async () => {
   if ($('reset-dialog').returnValue === 'reset') {
@@ -2023,8 +2031,7 @@ $('reset-dialog').addEventListener('close', async () => {
       pets: { owned: [], equipped: [], xp: {} }, decor: { owned: [], placed: {} },
     });
     await chrome.storage.local.remove('farm');
-    seenIds = area = followed = null;
-    digs.length = 0;
+    lookAfresh();
     refresh();
   }
 });
@@ -2116,9 +2123,10 @@ addEventListener('keydown', (e) => {
   toggleSound();
 });
 
-const hooks = { toast, sounds: ambience, openPanel, askName, goTo, place: () => place, hearts: floatHearts, popOut, shovel: SHOVEL_ICON, pencil: PENCIL_ICON };
+const hooks = { toast, sounds: ambience, openPanel, askName, goTo, place: () => place, hearts: floatHearts, popOut, shovel: SHOVEL_ICON, pencil: PENCIL_ICON, songArrived: () => loadTracks() };
 initFarm(hooks);
 initKitchen(hooks);
+initMoving(hooks);
 
 // ---------- full screen ----------
 
@@ -2176,7 +2184,8 @@ setInterval(() => {
   if (li) floatHearts(li, 2);
 }, 3_500);
 
-chrome.storage.onChanged.addListener((_c, area) => area === 'local' && refresh());
+chrome.storage.onChanged.addListener((changes, where) => (where === 'local' || MOVING.some((key) => key in changes)) && refresh());
 chrome.permissions.onAdded.addListener(refresh);
 chrome.permissions.onRemoved.addListener(refresh);
 refresh();
+reviveBackground(8000);

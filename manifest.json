@@ -1,47 +1,26 @@
 {
   "manifest_version": 3,
-  "name": "Focus Garden",
-  "short_name": "Focus Garden",
-  "version": "1.7.0",
-  "description": "A cozy focus game: plant a seed, stay focused while it grows, and fill your garden. Distracting sites nap until it blooms.",
+  "name": "Focus Garden moving helper",
+  "short_name": "Moving helper",
+  "version": "1.8.0",
+  "description": "Focus Garden is in the folder called extension now. Load that one, and a garden from version 1.7 or older moves over by itself.",
   "minimum_chrome_version": "116",
   "icons": {
-    "16": "icons/icon-16.png",
-    "32": "icons/icon-32.png",
-    "48": "icons/icon-48.png",
-    "128": "icons/icon-128.png"
+    "16": "extension/icons/icon-16.png",
+    "32": "extension/icons/icon-32.png",
+    "48": "extension/icons/icon-48.png",
+    "128": "extension/icons/icon-128.png"
   },
   "action": {
-    "default_title": "Focus Garden",
-    "default_popup": "popup.html",
+    "default_title": "Focus Garden: one last step",
+    "default_popup": "moving/open.html",
     "default_icon": {
-      "16": "icons/icon-16.png",
-      "32": "icons/icon-32.png"
+      "16": "extension/icons/icon-16.png",
+      "32": "extension/icons/icon-32.png"
     }
   },
   "background": {
-    "service_worker": "background.js",
-    "type": "module"
+    "service_worker": "background.js"
   },
-  "options_page": "garden.html",
-  "permissions": [
-    "storage",
-    "alarms",
-    "declarativeNetRequest",
-    "notifications",
-    "offscreen"
-  ],
-  "optional_host_permissions": [
-    "*://*/*"
-  ],
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "blocked.html"
-      ],
-      "matches": [
-        "<all_urls>"
-      ]
-    }
-  ]
+  "permissions": ["storage", "alarms"]
 }

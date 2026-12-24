@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One last step · Focus Garden</title>
+  <link rel="icon" href="../extension/icons/icon-32.png">
+  <link rel="stylesheet" href="../extension/styles/base.css">
+  <link rel="stylesheet" href="move.css">
+  <script type="module" src="move.js"></script>
+</head>
+<body>
+  <main class="sign">
+    <header>
+      <h1 id="title">Focus Garden</h1>
+    </header>
+
+    <div class="road" id="road" aria-hidden="true">
+      <div class="cloud a"></div><div class="cloud b"></div>
+      <div class="cart" id="cart">
+        <div class="load" id="load"></div>
+        <svg class="wagon" viewBox="0 0 300 92" focusable="false">
+          <path d="M262 34 q26 4 34 -20" fill="none" stroke="#3b2a22" stroke-width="11" stroke-linecap="round"/>
+          <path d="M262 34 q26 4 34 -20" fill="none" stroke="#c4825a" stroke-width="5" stroke-linecap="round"/>
+          <path d="M8 6 H266 L256 54 Q255 60 248 60 H26 Q19 60 18 54Z" fill="#e79a6a" stroke="#3b2a22" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M14 24 H262 M17 42 H258" stroke="#c4754a" stroke-width="3"/>
+          <circle cx="122" cy="32" r="4" fill="#3b2a22"/><circle cx="152" cy="32" r="4" fill="#3b2a22"/>
+          <circle cx="123.4" cy="30.5" r="1.4" fill="#fff"/><circle cx="153.4" cy="30.5" r="1.4" fill="#fff"/>
+          <path d="M132 39 q5 5 10 0" fill="none" stroke="#3b2a22" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="111" cy="39" rx="6" ry="3.5" fill="#ff8fab" opacity="0.8"/><ellipse cx="163" cy="39" rx="6" ry="3.5" fill="#ff8fab" opacity="0.8"/>
+          <g class="wheel"><circle cx="62" cy="66" r="21" fill="#ffd25e" stroke="#3b2a22" stroke-width="5"/><path d="M62 49 V83 M45 66 H79 M50 54 L74 78 M74 54 L50 78" stroke="#3b2a22" stroke-width="3"/><circle cx="62" cy="66" r="6" fill="#fff" stroke="#3b2a22" stroke-width="3"/></g>
+          <g class="wheel"><circle cx="212" cy="66" r="21" fill="#ffd25e" stroke="#3b2a22" stroke-width="5"/><path d="M212 49 V83 M195 66 H229 M200 54 L224 78 M224 54 L200 78" stroke="#3b2a22" stroke-width="3"/><circle cx="212" cy="66" r="6" fill="#fff" stroke="#3b2a22" stroke-width="3"/></g>
+        </svg>
+      </div>
+      <div class="party" id="party"></div>
+      <div class="post">
+        <svg viewBox="0 0 120 130" focusable="false">
+          <path d="M60 126 V64" stroke="#3b2a22" stroke-width="13" stroke-linecap="round"/><path d="M60 126 V64" stroke="#a9785a" stroke-width="7" stroke-linecap="round"/>
+          <path d="M4 26 H92 L116 46 L92 66 H4Z" fill="#fff6e2" stroke="#3b2a22" stroke-width="4" stroke-linejoin="round"/>
+          <text x="50" y="51.5" text-anchor="middle" font-size="15.5" font-weight="900" fill="#3b2a22">extension</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="body">
+      <p class="lead" id="lead" role="status"></p>
+
+      <ol class="steps" id="steps" hidden>
+        <li>
+          <div><strong>Open the extensions page.</strong></div>
+          <button type="button" class="btn btn-primary" id="open-extensions">Open it</button>
+          <p class="note" id="by-hand" hidden>That didn't work, so type this into the address bar: <code>chrome://extensions</code></p>
+        </li>
+        <li>
+          <div><strong>Press "Load unpacked".</strong> <span class="soft">Don't see it? Switch on "Developer mode" first.</span></div>
+        </li>
+        <li>
+          <div><strong>Choose the folder called "extension".</strong> <span id="which-folder"></span></div>
+          <ul class="folders" aria-hidden="true">
+            <li>dev</li><li>docs</li><li class="this">extension</li><li>moving</li>
+          </ul>
+        </li>
+      </ol>
+      <p class="waiting" id="waiting" hidden><i></i><span id="waiting-for"></span></p>
+
+      <div class="buttons" id="buttons"></div>
+      <p class="fine" id="fine"></p>
+    </div>
+  </main>
+</body>
+</html>

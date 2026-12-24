@@ -1,0 +1,88 @@
+/* The moving helper: one sign in the middle of a sunny field. Colours and buttons come from the game's base.css. */
+:root {
+  --ol: #3b2a22; /* the game's chunky outline */
+  --game: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Arial Rounded MT Bold', 'Segoe UI Black', 'Segoe UI', system-ui, sans-serif;
+  --card: #fff8ee;
+}
+@media (prefers-color-scheme: dark) { :root { --card: #2a2030; } }
+
+body {
+  min-height: 100vh; display: grid; place-items: center; padding: 28px 16px;
+  background: radial-gradient(circle at 82% 12%, #fff3c4 0 60px, rgba(255, 220, 110, 0.35) 62px 104px, transparent 106px), linear-gradient(#7fcbff, #e3f6ff 64%, #94d68d 64%, #76c46f) fixed;
+}
+@media (prefers-color-scheme: dark) { body { background: linear-gradient(#1b1d45, #4b3a6e 64%, #3d7a52 64%, #2f6343) fixed; } }
+
+.sign {
+  width: min(700px, 100%); overflow: hidden; border: 4px solid var(--ol); border-radius: 26px; background: var(--card);
+  box-shadow: 0 8px 0 var(--ol), 0 30px 70px rgba(20, 10, 30, 0.35);
+}
+.sign > header { padding: 13px 24px 15px; border-bottom: 4px solid var(--ol); background: linear-gradient(#8be27c, #3fb04a); box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.35); }
+h1 {
+  color: #fff; font: 900 1.7rem/1.15 var(--game);
+  text-shadow: 0 2px 0 var(--ol), 2px 0 0 var(--ol), -2px 0 0 var(--ol), 0 -2px 0 var(--ol), 1.4px 1.4px 0 var(--ol), -1.4px 1.4px 0 var(--ol), 1.4px -1.4px 0 var(--ol), -1.4px -1.4px 0 var(--ol), 0 3.5px 0 var(--ol);
+}
+
+/* The cart with your plants, on its way to the sign */
+.road {
+  position: relative; height: 180px; overflow: hidden; border-bottom: 4px solid var(--ol);
+  background: linear-gradient(#bfe6ff, #eaf8ff 70%, #8fd07a 70%, #7cc46b 82%, #e9c68f 82%, #dcb478);
+}
+@media (prefers-color-scheme: dark) { .road { background: linear-gradient(#2b2f63, #5a4a86 70%, #3f7a55 70%, #356b49 82%, #8a6a4c 82%, #75583e); } }
+.cloud { position: absolute; width: 84px; height: 24px; border-radius: 99px; background: #fff; opacity: 0.9; animation: drift 30s ease-in-out infinite alternate; }
+.cloud::before { content: ''; position: absolute; left: 20px; top: -14px; width: 38px; height: 38px; border-radius: 50%; background: inherit; }
+.cloud.a { left: 62%; top: 34px; } .cloud.b { left: 16%; top: 24px; scale: 0.7; animation-duration: 42s; }
+@media (prefers-color-scheme: dark) { .cloud { opacity: 0.18; } }
+@keyframes drift { to { transform: translateX(46px); } }
+
+.cart { position: absolute; left: 4%; bottom: 7px; width: 300px; transition: left 2.2s cubic-bezier(0.45, 0, 0.25, 1); animation: bob 2.4s ease-in-out infinite; }
+.wagon { display: block; width: 100%; overflow: visible; }
+.load { display: flex; align-items: flex-end; justify-content: center; height: 96px; margin: 0 40px -12px 14px; }
+.load .plant { flex: 0 1 68px; min-width: 0; margin: 0 -7px; }
+.load .squishy { flex: 0 0 34px; height: auto; margin: 0 -1px 3px; }
+.post { position: absolute; right: 4%; bottom: 18px; width: 124px; }
+.post svg { display: block; width: 100%; font-family: var(--game); }
+.party { position: absolute; left: 64%; top: 50%; }
+.party span { position: absolute; width: 10px; height: 10px; border-radius: 3px; animation: party 1.2s ease-out both; }
+@keyframes party { from { transform: none; opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(240deg); opacity: 0; } }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+.wheel { transform-box: fill-box; transform-origin: center; }
+.road[data-go='away'] .cart { left: 34%; }
+.road[data-go='away'] .wheel { animation: roll 2.2s cubic-bezier(0.45, 0, 0.25, 1); }
+@keyframes roll { to { transform: rotate(560deg); } }
+
+.body { padding: 16px 26px 20px; }
+.lead { font-size: 1.05rem; line-height: 1.55; }
+.steps { list-style: none; counter-reset: step; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.steps li { counter-increment: step; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 36px; padding-left: 50px; line-height: 1.45; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 36px; height: 36px; display: grid; place-items: center;
+  border: 3px solid var(--ol); border-radius: 50%; background: linear-gradient(#ffe68a, #f4b52c); color: var(--ol); font: 900 1.1rem/1 var(--game);
+}
+.steps .note { flex-basis: 100%; color: var(--clay); font-weight: 700; }
+.steps code { padding: 2px 8px; border-radius: 7px; background: var(--surface-2); font-family: var(--mono); user-select: all; }
+.soft { color: var(--ink-2); }
+
+.folders { flex-basis: 100%; list-style: none; margin: 2px 0 0; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px; border: 2px solid var(--line); border-radius: 14px; background: var(--surface); }
+.folders li { min-height: 0; padding: 7px 14px 7px 40px; border-radius: 10px; color: var(--ink-3); font-size: 0.95rem; }
+.folders li::before { content: ''; left: 12px; top: 10px; width: 20px; height: 15px; border: 0; border-radius: 3px; background: linear-gradient(#d9c7a8, #c9b48f); box-shadow: 0 -3px 0 -1px #c9b48f; clip-path: none; }
+.folders .this { color: #3b2a22; font-weight: 800; background: #d8f5c8; outline: 3px solid var(--ol); }
+.folders .this::before { background: linear-gradient(#ffd977, #f4b52c); box-shadow: 0 -3px 0 -1px #f4b52c; }
+
+.waiting { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 16px; border-radius: 14px; background: var(--green-soft); font-weight: 700; }
+.waiting i { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--green-2); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { scale: 0.55; opacity: 0.5; } }
+
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.buttons:empty { display: none; }
+.btn { border: 3px solid var(--ol); font: 900 0.98rem/1.1 var(--game); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.4), 0 4px 0 var(--ol); border-color: var(--ol); }
+.btn:active { transform: translateY(3px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.4), 0 1px 0 var(--ol); }
+.btn-ghost { min-height: 0; border: 0; box-shadow: none; padding-inline: 0.2em; text-decoration: underline; text-underline-offset: 3px; }
+.btn-ghost:active { box-shadow: none; }
+.fine { margin-top: 10px; color: var(--ink-3); font-size: 0.9rem; line-height: 1.5; }
+.fine:empty { display: none; }
+
+@media (max-width: 560px) {
+  .cart { left: 2%; width: 218px; } .post { width: 88px; right: 2%; } .road { height: 146px; }
+  .load { height: 70px; margin-right: 32px; } .load .plant { margin: 0 -5px; } .load .squishy { flex-basis: 26px; } .body { padding: 16px 18px 20px; } h1 { font-size: 1.35rem; }
+  .road[data-go='away'] .cart { left: 16%; }
+}

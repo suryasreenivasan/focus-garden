@@ -44,6 +44,11 @@ export async function addTrack(file) {
   return track.id;
 }
 
+/** Music that moves in from an older copy keeps its id, so it can't arrive twice. */
+export function putTrack({ id, name, addedAt, blob }) {
+  return run('readwrite', (s) => s.put({ id, name, size: blob.size, addedAt, blob }));
+}
+
 export function removeTrack(id) {
   return run('readwrite', (s) => s.delete(id));
 }

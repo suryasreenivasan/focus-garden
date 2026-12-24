@@ -12,15 +12,16 @@ from cdp import CDP, close as close_browser, launch, save_picture
 import tempfile
 HERE = os.path.join(tempfile.gettempdir(), "focus-garden-e2e")
 os.makedirs(HERE, exist_ok=True)
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHOTS = os.path.join(SRC, "docs", "screenshots")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "extension")
+SHOTS = os.path.join(ROOT, "docs", "screenshots")
 mode = sys.argv[1]
 take_shots = "shots" in sys.argv
 
 ext = SRC
 if mode == "granted":
     ext = os.path.join(HERE, f"ext-test-{os.getpid()}")
-    shutil.copytree(SRC, ext, ignore=shutil.ignore_patterns(".git", "docs", "dev"))
+    shutil.copytree(SRC, ext)
     m = json.load(open(os.path.join(ext, "manifest.json")))
     m["host_permissions"] = ["*://*/*"]
     json.dump(m, open(os.path.join(ext, "manifest.json"), "w"), indent=2)
@@ -577,12 +578,14 @@ try:
         check(len(c.eval(sw_session, "chrome.declarativeNetRequest.getSessionRules()")) > 0, "cancelling removal switches blocking back on")
         # giving up restores napping tabs too
         c.send("Page.navigate", {"url": "https://www.youtube.com/"}, t2); soon(lambda: naps(t2))
-        c.send("Page.navigate", {"url": "https://www.reddit.com/"}, t3); soon(lambda: naps(t3))
+        c.send("Page.navigate", {"url": "https://www.reddit.com/search?q=100%"}, t3)
+        check(soon(lambda: naps(t3) and "reddit.com is napping" in c.eval(t3, "document.getElementById('title').textContent")), "an address with a lone % naps like any other")
         q("chrome.runtime.sendMessage({type:'giveUp'})"); soon(lambda: not any(u.startswith(base) for u in where())); urls = where()
         check(not any(u.startswith(base) for u in urls), f"giving up brings every napping tab back ({[u[:30] for u in urls]})")
         # tabs already open on a blocked site only nap when you switch to them
         # (a plain text page on that site, so it doesn't reload itself half way through)
-        bg = c.send("Target.createTarget", {"url": "https://www.youtube.com/robots.txt?v=later", "background": True})["targetId"]
+        later = "https://www.youtube.com/robots.txt?v=later&q=c%2B%2B%26more"
+        bg = c.send("Target.createTarget", {"url": later, "background": True})["targetId"]
         info = lambda t: c.send("Target.getTargetInfo", {"targetId": t})["targetInfo"]["url"]
         soon(lambda: "youtube.com" in info(bg) and "robots.txt" in q("chrome.tabs.query({}).then(all => all.filter(t => t.status === 'complete').map(t => t.url).join(' '))"))
         q("chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(2.5)
@@ -608,6 +611,7 @@ try:
         check(not any("youtube" in u or "blocked.html" in u for u in active), f"Back to studying never lands on another blocked site ({[u.replace(base, '')[:40] for u in active]})")
         # a page that moved on by itself while asleep in the background: one page back is blocked too
         q("chrome.runtime.sendMessage({type:'giveUp'})"); soon(lambda: not info(bg).startswith(base)); time.sleep(1)
+        check(info(bg) == later, f"a napping tab comes back with exactly the address it had ({info(bg)})")
         c.send("Target.activateTarget", {"targetId": c.send("Target.getTargetInfo", {}, g)["targetInfo"]["targetId"]}); time.sleep(0.5)
         q("chrome.runtime.sendMessage({type:'start', kind:'focus', minutes: 5})"); time.sleep(1.5)
         c.eval(bgs, "location.href = 'https://www.youtube.com/robots.txt?v=next'; 1"); time.sleep(2)

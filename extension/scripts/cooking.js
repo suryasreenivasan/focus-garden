@@ -59,29 +59,31 @@ export function playRecipe({ dialog, recipe, sounds, finish, eat, again }) {
     requestAnimationFrame(frame);
   });
 
+  // Keys count wherever the focus is: the Start button you just pressed is gone, and the focus with it.
+  const ARROWS = { ArrowLeft: 'left', ArrowRight: 'right' };
+  const held = { left: false, right: false };
+  const holding = () => held.left || held.right;
+  addEventListener('keydown', (e) => { if (ARROWS[e.key]) held[ARROWS[e.key]] = true; }, { signal });
+  addEventListener('keyup', (e) => { if (ARROWS[e.key]) held[ARROWS[e.key]] = false; }, { signal });
+  addEventListener('blur', () => { held.left = held.right = false; }, { signal });
+
   /** One control scheme for every round: a press anywhere, a pointer position, and held arrow keys. */
   const controls = (area, { press, move } = {}) => {
     const round = new AbortController();
     const opts = { signal: AbortSignal.any ? AbortSignal.any([signal, round.signal]) : round.signal };
-    const held = { left: false, right: false };
     const at = (e) => {
+      if (holding()) return; // a nudge of the mouse doesn't take over from the arrow keys
       const r = area.getBoundingClientRect();
       move?.(clamp((e.clientX - r.x) / r.width), clamp((e.clientY - r.y) / r.height));
     };
     area.addEventListener('pointerdown', (e) => { at(e); press?.(); }, opts);
     area.addEventListener('pointermove', at, opts);
-    dialog.addEventListener('keydown', (e) => {
-      if (e.key === ' ' || e.key === 'Enter') {
-        if (e.target.closest('.close-btn')) return;
-        e.preventDefault();
-        if (!e.repeat) press?.();
-      }
-      if (e.key === 'ArrowLeft') { held.left = true; e.preventDefault(); }
-      if (e.key === 'ArrowRight') { held.right = true; e.preventDefault(); }
-    }, opts);
-    dialog.addEventListener('keyup', (e) => {
-      if (e.key === 'ArrowLeft') held.left = false;
-      if (e.key === 'ArrowRight') held.right = false;
+    addEventListener('keydown', (e) => {
+      if (ARROWS[e.key]) e.preventDefault();
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      if (e.target.closest?.('.close-btn')) return;
+      e.preventDefault();
+      if (!e.repeat) press?.();
     }, opts);
     return { held, done: () => round.abort() };
   };
@@ -211,6 +213,7 @@ export function playRecipe({ dialog, recipe, sounds, finish, eat, again }) {
       const place = (el, a, r) => { el.style.left = `${50 + Math.cos(a) * r}%`; el.style.top = `${50 + Math.sin(a) * r}%`; };
       const c = controls(stage);
       const aim = (e) => {
+        if (holding()) return;
         const r = pot.getBoundingClientRect();
         const dx = e.clientX - (r.x + r.width / 2);
         const dy = e.clientY - (r.y + r.height / 2);
@@ -292,8 +295,19 @@ export function playRecipe({ dialog, recipe, sounds, finish, eat, again }) {
       <button type="button" class="gbtn green" id="ck-go">Start</button>${i === 0 ? '<button type="button" class="btn btn-ghost" id="ck-skip">Skip the game (1 star)</button>' : ''}</div>`;
     const go = stage.querySelector('#ck-go');
     go.focus({ preventScroll: true });
-    go.addEventListener('click', () => resolve(true));
-    stage.querySelector('#ck-skip')?.addEventListener('click', () => resolve(false));
+    const shown = performance.now();
+    const answer = new AbortController();
+    const start = (yes) => { answer.abort(); resolve(yes); };
+    go.addEventListener('click', () => start(true));
+    stage.querySelector('#ck-skip')?.addEventListener('click', () => start(false));
+    if (!s.keys.includes('←')) return;
+    // A round you play with the arrow keys starts with them too, unless you're still busy with the round before.
+    const opts = { signal: AbortSignal.any ? AbortSignal.any([signal, answer.signal]) : answer.signal };
+    addEventListener('keydown', (e) => {
+      if (!ARROWS[e.key] || e.repeat || performance.now() - shown < 500) return;
+      e.preventDefault();
+      start(true);
+    }, opts);
   });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 

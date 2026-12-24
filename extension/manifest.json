@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Focus Garden",
+  "short_name": "Focus Garden",
+  "version": "1.8.0",
+  "description": "A cozy focus game: plant a seed, stay focused while it grows, and fill your garden. Distracting sites nap until it blooms.",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvIqc6nsNc61uxpo3lH6wozsj3hg+BoFmV5VVU9urVePpPVR+OM49TViUmEmiuf/n/wV6D5OEHgpDxiQsAlOMXeGAJvCnS8HUT0xMpJ6XwbDgj90Vv+2fHV0nGPYypzet7uTeVY9HUhBOOQih4qsZJm5iasV3w18vircSsxB8X+0Z6VwKSC47jVZQnL+zRbfqaZ9/W2EW7T1pkPWdrc5+kukyHpHn7FT23Cb7MxkFcc4lN+adb6MXRqIWj/1eFjPxqWKI6Yl6l8pF452f2HmcmysN7v5ajorkvqtE4y0g8zUTgHuNF3JNAzQ38LiN4g57M8YT5myL8QlwmbcWko/7VwIDAQAB",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Focus Garden",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "garden.html",
+  "permissions": [
+    "storage",
+    "alarms",
+    "declarativeNetRequest",
+    "notifications",
+    "offscreen"
+  ],
+  "optional_host_permissions": [
+    "*://*/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "blocked.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

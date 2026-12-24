@@ -1,5 +1,5 @@
-"""Minimal Chrome DevTools Protocol client (stdlib only) for testing the extension in Edge."""
-import base64, io, json, os, shutil, socket, struct, subprocess, sys, time, urllib.request
+"""Minimal Chrome DevTools Protocol client (stdlib only, Windows) for testing the extension in Edge, or in the browser that BROWSER points to."""
+import base64, io, json, msvcrt, os, shutil, socket, struct, subprocess, threading, time
 
 EDGE = os.environ.get("BROWSER", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 
@@ -83,6 +83,8 @@ class CDP:
                     raise RuntimeError(f"{method}: {r['error']}")
                 return r.get("result", {})
             self.events.append(r)
+            if session and r.get("method") == "Target.detachedFromTarget" and r["params"]["sessionId"] == session:
+                raise RuntimeError(f"{method}: the tab closed")  # so there won't be an answer
 
     def eval(self, session, expr):
         r = self.send("Runtime.evaluate", {"expression": expr, "awaitPromise": True, "returnByValue": True}, session)
@@ -91,9 +93,133 @@ class CDP:
         return r["result"].get("value")
 
 
-def launch(ext, profile, headless=True):
-    """Start Edge with the extension loaded and return (process, websocket url).
-    Edge picks a free debugging port itself (port 0) and writes it to DevToolsActivePort in the
+class Tab:
+    """One tab of the browser. `q` asks its page something in JavaScript, `until` waits for something to be true."""
+    def __init__(self, c, target):
+        self.c, self.target = c, target
+        self.s = c.send("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+        c.send("Runtime.enable", {}, self.s)
+        c.send("Emulation.setDeviceMetricsOverride", {"width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.s)
+
+    def q(self, js):
+        return self.c.eval(self.s, js)
+
+    def until(self, js, t=12):
+        end = time.time() + t
+        while time.time() < end:
+            try:
+                if self.q(js):
+                    return True
+            except RuntimeError:
+                pass  # the page isn't ready, or it's just being replaced
+            time.sleep(0.08)
+        return False
+
+    def click(self, selector):
+        self.q(f"document.querySelector({json.dumps(selector)}).click(); 1")
+
+    def text(self, selector):
+        return self.q(f"(document.querySelector({json.dumps(selector)})?.innerText || '').replace(/\\s+/g, ' ').trim()")
+
+    def front(self):
+        self.c.send("Page.bringToFront", {}, self.s)
+
+    def close(self):
+        self.c.send("Target.closeTarget", {"targetId": self.target})
+
+
+def tabs(c):
+    return [t for t in c.send("Target.getTargets")["targetInfos"] if t["type"] == "page"]
+
+
+def open_tab(c, url):
+    """A new tab in front, ready to use."""
+    tab = Tab(c, c.send("Target.createTarget", {"url": url})["targetId"])
+    tab.front()
+    if not tab.until("document.readyState === 'complete' && location.href !== 'about:blank' && !!globalThis.chrome", 30):
+        raise RuntimeError(f"{url} did not open")
+    return tab
+
+
+def find_tab(c, address, t=15, but=(), ready=None):
+    """The tab with this in its address that something else opens or has opened. None if it doesn't come.
+    `ready`: what has to be true in it. If the extension loads itself once more until then, the tab closes and opens again."""
+    end = time.time() + t
+    while time.time() < end:
+        for x in tabs(c):
+            if address in x["url"] and x["targetId"] not in but:
+                try:
+                    tab = Tab(c, x["targetId"])
+                    if not ready or tab.q(ready):
+                        return tab
+                except RuntimeError:
+                    pass  # it closed at this very moment
+        time.sleep(0.2 if ready else 0.08)
+
+
+def opened_by(c, address, button, t=6, but=(), ready=None):
+    """The tab that a new version opens by itself. Now and then a browser starts a new version too early to do anything
+    (see reviveBackground in extension/lib/store.js). Then do what people do: click on its button in the toolbar."""
+    tab = find_tab(c, address, t, but, ready)
+    if tab:
+        return tab
+    print(f"     (nothing opened, so click on the button: {button})")
+    return after_click(c, address, button, but)
+
+
+def after_click(c, address, button, but=()):
+    """Click on the button in the toolbar, and wait for the tab that a repaired version opens."""
+    c.send("Target.createTarget", {"url": f"chrome-extension://{address.split('/')[0]}/{button}"})
+    return find_tab(c, address, 20, but, ready="chrome.storage.session.get('awake').then(d => !!d.awake)")
+
+
+class Pipe:
+    """The browser's debugging pipe. A script can only load an extension through this one, not through the usual port."""
+    def __init__(self):
+        self.theirs_in, self.to_write = os.pipe()
+        self.from_read, self.theirs_out = os.pipe()
+        self.handles = [msvcrt.get_osfhandle(self.theirs_in), msvcrt.get_osfhandle(self.theirs_out)]
+        for h in self.handles:
+            os.set_handle_inheritable(h, True)
+        self.id, self.answers = 0, {}
+
+    def started(self):
+        """The browser has its own copy of both ends now."""
+        os.close(self.theirs_in)
+        os.close(self.theirs_out)
+        threading.Thread(target=self._listen, daemon=True).start()
+
+    def _listen(self):
+        rest = b""
+        while True:
+            try:
+                chunk = os.read(self.from_read, 1 << 16)
+            except OSError:
+                return
+            if not chunk:
+                return
+            *messages, rest = (rest + chunk).split(b"\0")
+            for m in map(json.loads, messages):
+                self.answers[m.get("id")] = m
+
+    def send(self, method, **params):
+        self.id += 1
+        os.write(self.to_write, json.dumps({"id": self.id, "method": method, "params": params}).encode() + b"\0")
+        end = time.time() + 40
+        while self.id not in self.answers:
+            if time.time() > end:
+                raise TimeoutError(method)
+            time.sleep(0.03)
+        m = self.answers.pop(self.id)
+        if "error" in m:
+            raise RuntimeError(f"{method}: {m['error']['message']}")
+        return m["result"]
+
+
+def launch(ext, profile, headless=True, more=()):
+    """Start the browser, load the extension (a folder, or several with commas) and return (process, websocket url).
+    `load_unpacked(process, folder)` loads another one later, or the same one from another folder. `more`: other options for the browser.
+    The browser picks a free debugging port itself (port 0) and writes it to DevToolsActivePort in the
     profile, which avoids ports Windows reserves (connecting to those just hangs)."""
     active = os.path.join(profile, "DevToolsActivePort")
     temp = os.path.join(profile, "temp")  # Edge leaves files behind in the temp folder, so give it one that goes away with the profile
@@ -101,23 +227,76 @@ def launch(ext, profile, headless=True):
     for attempt in range(3):
         if os.path.exists(active):
             os.remove(active)
-        args = [EDGE, "--remote-debugging-port=0", f"--user-data-dir={profile}",
-                f"--load-extension={ext}", f"--disable-extensions-except={ext}",
-                "--disable-features=DisableLoadExtensionCommandLineSwitch",
+        pipe = Pipe()
+        args = [EDGE, "--remote-debugging-port=0", "--remote-debugging-pipe", "--remote-debugging-io-pipes=" + ",".join(map(str, pipe.handles)),
+                "--enable-unsafe-extension-debugging", f"--user-data-dir={profile}",
                 "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1280,900",
-                "--disable-component-update", "--disable-background-networking", "--disable-default-apps"]  # no downloads of its own
+                "--disable-component-update", "--disable-background-networking", "--disable-default-apps", *more]  # no downloads of its own
         if headless:
             args.append("--headless=new")
-        p = subprocess.Popen(args + ["about:blank"], env={**os.environ, "TEMP": temp, "TMP": temp})
+        share = subprocess.STARTUPINFO()
+        share.lpAttributeList = {"handle_list": pipe.handles}
+        p = subprocess.Popen(args + ["about:blank"], env={**os.environ, "TEMP": temp, "TMP": temp}, startupinfo=share, close_fds=True)
+        p.pipe = pipe
+        pipe.started()
         for _ in range(180):  # up to a minute and a half: a busy computer needs it
             try:
                 port, path = open(active).read().split()[:2]
-                return p, f"ws://127.0.0.1:{port}{path}"
+                break
             except (OSError, ValueError):
                 time.sleep(0.5)
-        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
-        time.sleep(2)
-    raise RuntimeError("edge did not start")
+        else:
+            subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True)
+            time.sleep(2)
+            continue
+        ws_url = f"ws://127.0.0.1:{port}{path}"
+        developer_mode(CDP(ws_url))
+        for folder in filter(None, ext.split(",")):
+            load_unpacked(p, folder)
+        return p, ws_url
+    raise RuntimeError("the browser did not start")
+
+
+def developer_mode(c):
+    """Flip the Developer mode switch, like everyone who loads an unpacked extension does."""
+    target = c.send("Target.createTarget", {"url": "chrome://extensions"})["targetId"]
+    s = c.send("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
+    for _ in range(100):
+        try:
+            if c.eval(s, "chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode: true}).then(() => true)"):
+                break
+        except RuntimeError:
+            time.sleep(0.1)  # the page isn't there yet
+    c.send("Target.closeTarget", {"targetId": target})
+
+
+def load_unpacked(proc, folder):
+    """Press "Load unpacked" and choose this folder. Returns the extension's id."""
+    return proc.pipe.send("Extensions.loadUnpacked", path=os.path.abspath(folder))["id"]
+
+
+def press_reload(c, ident):
+    """The round arrow on the extensions page."""
+    page = open_tab(c, "chrome://extensions")
+    page.until("!!chrome.developerPrivate")
+    error = page.q(f"chrome.developerPrivate.reload('{ident}', {{failQuietly: true, populateErrorForUnpacked: true}}).then((e) => e?.error || '')")
+    page.close()
+    if error:
+        raise RuntimeError(f"the browser could not load {ident} again: {error}")
+
+
+def about(c, ident):
+    """What the extensions page knows about an extension, for when something doesn't open."""
+    page = open_tab(c, "chrome://extensions")
+    page.until("!!chrome.developerPrivate")
+    got = page.q(f"chrome.developerPrivate.getExtensionInfo('{ident}').then((i) => ({{version: i.version, state: i.state, running: i.views.map((v) => v.url), errors: [...i.runtimeErrors, ...i.manifestErrors].map((e) => e.message)}}), String)")
+    page.close()
+    return got
+
+
+def remove(proc, ident):
+    """The Remove button on the extensions page. Its data goes with it."""
+    proc.pipe.send("Extensions.uninstall", id=ident)
 
 
 def save_picture(path, data):

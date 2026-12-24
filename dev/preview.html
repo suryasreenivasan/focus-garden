@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>Focus Garden · plant preview</title>
   <!-- Dev only: shows every species at each growth stage, every pot and every squishy. Serve the repo root (python -m http.server) and open /dev/preview.html. -->
-  <link rel="stylesheet" href="../styles/base.css">
+  <link rel="stylesheet" href="../extension/styles/base.css">
   <style>
     body { padding: 20px; }
     .row { display: flex; gap: 6px; align-items: end; margin-bottom: 10px; }
@@ -13,9 +13,9 @@
     .squish-row .squishy { width: 90px; }
   </style>
   <script type="module">
-    import { plantSVG, SPECIES_IDS, potOnlySVG } from '../lib/plants.js';
-    import { POT_IDS } from '../lib/catalog.js';
-    import { SQUISHIES, squishySVG } from '../lib/squishies.js';
+    import { plantSVG, SPECIES_IDS, potOnlySVG } from '../extension/lib/plants.js';
+    import { POT_IDS } from '../extension/lib/catalog.js';
+    import { SQUISHIES, squishySVG } from '../extension/lib/squishies.js';
     let html = '';
     SPECIES_IDS.forEach((sp, i) => {
       html += `<h2>${sp}</h2><div class="row">`;

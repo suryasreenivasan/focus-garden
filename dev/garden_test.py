@@ -9,8 +9,9 @@ import base64, json, os, sys, tempfile, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP, close as close_browser, launch, save_picture
 
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHOTS = os.path.join(SRC, "docs", "screenshots")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "extension")
+SHOTS = os.path.join(ROOT, "docs", "screenshots")
 sys.stdout.reconfigure(encoding="utf-8")
 prof = tempfile.mkdtemp(prefix="fg-garden-")
 proc, ws = launch(SRC, prof)

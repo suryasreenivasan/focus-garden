@@ -31,7 +31,7 @@ Distracting sites take a nap until it blooms. Every bloom earns coins for new se
 New here? The first time you open Focus Garden, a short 7-step guide walks you through all of this, and the popup shows a quick 3-step intro. Open the guide again any time with the **?** button in the garden or the popup.
 
 <table><tr>
-<td width="70%"><img src="docs/screenshots/welcome-guide.png" alt="The first-run guide in the garden: step 1 of 7, Plant a seed, with Next and step dots"></td>
+<td width="70%"><img src="docs/screenshots/welcome-guide.png" alt="The first-run guide in the garden: step 1 of 7, Plant a seed, with a button that says I already have a garden, Next and step dots"></td>
 <td width="30%"><img src="docs/screenshots/popup-intro.png" alt="The popup's first-time intro: three numbered steps with a Got it button"></td>
 </tr></table>
 
@@ -58,6 +58,7 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 - **Your own music:** add songs from your computer for a shuffled "My music" playlist (stored only in your browser), or allow a music site like `music.youtube.com` to keep working during focus even though YouTube naps.
 - **Sticker book** of every kind you've grown, plus a **focus journal** with streaks, total focus time, a 14-day chart and every day's plants.
 - **Focus timer basics:** Pomodoro presets or custom lengths, a long break every few sessions, minutes left on the toolbar badge, and a notification when a session or break ends.
+- **Your garden comes along:** load a new version from any folder on your computer, and everything is still there. You can also save your garden to a file and load it in another browser or on another computer.
 - **Accessible:** works with the keyboard and screen readers (the timer is announced once a minute), follows your light/dark setting, respects "reduce motion", and the chart has a data table for screen readers.
 - **Private by design:** no accounts, no analytics, no network requests. See [Privacy](#privacy).
 
@@ -98,23 +99,23 @@ What's new in each version: see the [changelog](CHANGELOG.md).
 
 <details><summary>Settings (the gear in the garden or the popup)</summary>
 
-<img src="docs/screenshots/settings.png" alt="Settings: block list editor, timer lengths, garden sky (follow my clock, always day, always night) and data controls">
+<img src="docs/screenshots/settings.png" alt="Settings: block list editor, timer lengths, garden sky (follow my clock, always day, always night), and buttons to download your garden, load a saved one or start over">
 </details>
 
 ## Install (unpacked)
 
 Focus Garden isn't on the Chrome Web Store yet. You can load it straight from a folder on your computer. **[Watch the install video](docs/videos/install-tutorial.mp4)** (1.5 min, every step shown), or follow the quick version:
 
-<p align="center"><a href="docs/videos/install-tutorial.mp4"><img src="docs/videos/install-tutorial.gif" width="640" alt="Install steps: Code, Download ZIP, chrome://extensions, Developer mode, Load unpacked, pick the folder with manifest.json"></a></p>
+<p align="center"><a href="docs/videos/install-tutorial.mp4"><img src="docs/videos/install-tutorial.gif" width="640" alt="Install steps: Code, Download ZIP, chrome://extensions, Developer mode, Load unpacked, pick the folder called extension"></a></p>
 
 1. Download the code: **Code → Download ZIP** on GitHub, then unzip it (Windows: right-click → **Extract All**; Mac: double-click). Or `git clone` the repo.
 2. In Chrome, go to `chrome://extensions`.
 3. Turn on **Developer mode** (top-right switch).
-4. Click **Load unpacked** and choose the folder that contains `manifest.json`. After **Extract All** on Windows that's usually the *second* `focus-garden-main` folder, inside the first one. If Chrome says the manifest is missing, you picked the outer folder.
+4. Click **Load unpacked** and choose the folder called **`extension`**. It's inside `focus-garden-main`. (After **Extract All** on Windows there's a second `focus-garden-main` in the first one, so go one folder deeper.) Chose the whole folder instead? A page opens and shows you the right one.
 5. A welcome tab opens with a short guide to how it works. On its last step, click **Give permission to block websites** (see below for exactly what it asks for).
 6. Pin it: click the puzzle-piece icon in the toolbar, then the pin next to Focus Garden.
 
-Keep the folder where it is: Chrome loads Focus Garden from it, so deleting or moving it breaks the extension.
+Keep the folder on your computer: Chrome loads Focus Garden from it, so deleting or moving it stops the extension. Your garden isn't in that folder. Chrome keeps it, and it's back as soon as you load the extension again.
 
 Already have it? See [how to update](#already-have-it-how-to-update).
 
@@ -122,35 +123,44 @@ It also works in Microsoft Edge (`edge://extensions`, same steps) and other Chro
 
 ## Already have it? How to update
 
-Updating takes about a minute and **keeps your garden**: plants, coins, pets, farm and settings.
+**Load the new version, and your garden is already there:** plants, coins, pets, farm, settings and your own songs.
 
-> **Two rules:** don't press **Remove** on the old version (that deletes your garden), and put the new files in the **same folder** as before. Chrome ties your garden to that folder, so loading the new version from a different one starts a new, empty garden.
+1. **Download the new version:** [focus-garden-main.zip](https://github.com/suryasreenivasan/focus-garden/archive/refs/heads/main.zip). Unzip it anywhere you like.
+2. Go to `chrome://extensions`, click **Load unpacked** and choose the folder called **`extension`** in it.
 
-**If you downloaded the ZIP**
+That's all. Focus Garden opens and tells you which version you have now. There's nothing to delete first and nothing to allow again, and if a flower is growing, it keeps growing. You can throw the old folder away afterwards.
 
-1. **Finish or stop your focus session** first, so no tabs are napping.
-2. **Find your current folder.** Go to `chrome://extensions`, click **Details** on Focus Garden, and look at **Source** (or **Loaded from**). That's the folder to update.
-3. **Download the new version:** [focus-garden-main.zip](https://github.com/suryasreenivasan/focus-garden/archive/refs/heads/main.zip). Unzip it somewhere else, like your Desktop.
-4. **Copy the new files over the old ones.** Open the unzipped folder until you see `manifest.json`, select everything (**Ctrl + A**, or **Cmd + A** on a Mac) and copy it. Paste it into the folder from step 2 and choose **Replace the files in the destination** (Windows) or **Replace** (Mac).
-5. **Reload it.** Back in `chrome://extensions`, press the round **reload arrow ↻** on Focus Garden's card.
-6. **Check it worked.** The card shows the new version number (the latest is at the top of the [changelog](CHANGELOG.md)). Refresh your garden tab if it was open. You can delete the unzipped copy now.
+With `git clone` it's `git pull`, then the round reload arrow ↻ on Focus Garden's card in `chrome://extensions`.
 
-**If you used `git clone`**
+### Coming from 1.7 or older? Your garden moves once
 
-```
-cd focus-garden
-git pull
-```
+Older versions could only find your garden from the exact folder you first loaded them from. So this one time, it has to move to its new home. (Not sure which version you have? It's on Focus Garden's card in `chrome://extensions`.) **Don't press Remove on the old copy until your garden has arrived.** Pick the way you like better:
 
-Then press the reload arrow ↻ on Focus Garden's card in `chrome://extensions`.
+**Take it along in a file** (good if you downloaded the ZIP)
+
+1. In your old garden, open **Settings** (the gear) and press **Download my data (JSON)**.
+2. Load the new version like above. It opens next to the old one, with an empty garden and the guide.
+3. Click **I already have a garden** and choose the file from your Downloads. You see what's in it before it moves in.
+4. Click **Give permission to block websites** once more. If you added your own songs, add them again under **Music**, because they aren't in the file.
+5. Is everything there? Then remove the old copy in `chrome://extensions`. It's the one with the lower version number.
+
+**Or let the helper move everything** (good if you used `git clone` or added a lot of music)
+
+1. Finish or stop your focus session. Then `git pull`, or copy the new files over the old ones in the same folder.
+2. Click the little plant in the toolbar (or press the reload arrow ↻ on Focus Garden's card). A page opens and shows you the last step: **Load unpacked**, and the folder called `extension`.
+3. Your garden moves over by itself, songs included. Click **Give permission to block websites** once more, then press **Remove this old copy** on the helper's page.
+
+<p align="center"><img src="docs/screenshots/moving.png" width="640" alt="The moving helper: a smiling cart full of plants in front of a sign that says extension, and three steps: open the extensions page, press Load unpacked, choose the folder called extension"></p>
 
 <details>
 <summary><b>Something went wrong?</b></summary>
 
-- **My garden is empty.** The new version was probably loaded from a different folder, so you may see two Focus Gardens in `chrome://extensions`. Don't remove the old one: it still has your garden. Copy the new files into *its* folder, reload it, then remove the new, empty one.
-- **The version number didn't change.** The files probably went one folder too deep. `manifest.json` should be directly inside the folder from step 2, replacing the old one.
-- **Want a copy of your data first?** Garden → **Settings** (the gear) → **Download my data (JSON)**. It's a record for you to keep; Focus Garden can't load it back in yet.
-- **What's new in 1.7?** Butterflies, bees and birds land on your plants. The garden asks which flower you want next instead of planting the same one again. You can name your pets, and right-click a plant to switch its pot. Coming from 1.5 or older? Your garden never fills up any more, and your oldest plants are back in it.
+- **Nothing opened after you pressed ↻ or loaded the new version.** Now and then a browser starts a new version too early. It gets going when you switch to another tab half a minute later, or right away when you click the little plant in the toolbar (it may be behind the puzzle piece).
+- **My garden is empty.** Look in `chrome://extensions`: there are probably two copies of Focus Garden. The old one still has your garden, so don't remove it, and move your garden like above.
+- **A page says "One folder deeper".** You chose the whole folder. Do it once more and choose `extension` inside it.
+- **It's still the old version.** You probably chose the `extension` folder from an older download. The newest version number is at the top of the [changelog](CHANGELOG.md).
+- **Two gardens?** Focus Garden shows you both and asks which one to keep. If you change your mind, **Settings → Switch back to my other garden** works until you close your browser.
+- **Moving to another computer or browser?** Press **Download my data (JSON)** in the old garden's settings and **Load a saved garden…** in the new one's.
 
 </details>
 
@@ -158,15 +168,18 @@ Then press the reload arrow ↻ on Focus Garden's card in `chrome://extensions`.
 
 Use **Settings → Removing Focus Garden**. Press **1. Bring back napping tabs**: it wakes every napping tab and waits until each one is really back on its page (that takes a few seconds). Then press **2. Remove Focus Garden** to get Chrome's normal "Remove extension?" prompt. Cancel it (or press **Keep it**) and blocking simply switches back on.
 
+Removing Focus Garden deletes your garden. If you might come back, press **Download my data (JSON)** first, and you can load it again one day.
+
 If you remove Focus Garden from `chrome://extensions` in the middle of a focus session, Chrome closes the tabs that were napping, because they were showing one of the extension's pages. Chrome doesn't let extensions show a warning there, which is why the safe button exists. Between sessions nothing is napping, so removing it any way is fine.
 
 ## Privacy
 
 Focus Garden is a fully offline tool.
 
-- **All data stays in your browser** in `chrome.storage.local`: your settings, block list, session history, coins, unlocked seeds and pots, your pets, and your farm and food. Music files you add are kept in the extension's own IndexedDB storage and never uploaded. You can download it as JSON or delete it from the Settings section at any time. Uninstalling the extension removes it.
+- **All data stays in your browser** in `chrome.storage.local`: your settings, block list, session history, coins, unlocked seeds and pots, your pets, and your farm and food. Music files you add are kept in the extension's own IndexedDB storage and never uploaded. You can download it as JSON, load it again or delete it from the Settings section at any time. When a garden moves over from version 1.7 or older, the old copy hands it to the new one inside your browser. Uninstalling the extension removes it.
 - **No network requests.** No servers, accounts, analytics, ads, remote fonts or remote code. The calming sounds and garden sounds are synthesized on your computer with the Web Audio API.
 - **It never reads your pages or browsing history.** Blocking uses Chrome's `declarativeNetRequest` rules, so Chrome does the matching itself and the extension never sees which pages you visit. It only touches tabs twice: during a focus session, when you switch to a tab that's already open on a blocked site, it reloads that one tab so it naps (it can only see the addresses of sites you allowed; other tabs are left alone), and when the session ends it sends its own napping pages back to the address they came from. To make **Back to studying** work, it remembers which tab you had open before, only as Chrome's tab number (never its address), and forgets it when the browser closes.
+- **Websites can't see your garden.** The only thing a website could find out is whether you have Focus Garden at all, because the napping page has to be reachable and has the same address for everybody since version 1.8. Many extensions from the Chrome Web Store work like that, too.
 
 ### Permissions, and why
 
@@ -180,6 +193,8 @@ Focus Garden is a fully offline tool.
 | *Optional:* access to **only the sites on your block list** | This is the "permission to block websites" the welcome guide asks for. It lets Focus Garden show your plant and timer on a blocked site instead of Chrome's plain error page. It is requested site by site when you add it, and given back when you remove the site. If you say no, those sites are still blocked, just with Chrome's default page. |
 
 ## How it works
+
+The game is everything in `extension/`:
 
 ```
 popup.html / garden.html / blocked.html     ← UI (plain HTML, CSS and ES modules, no build step)
@@ -201,18 +216,25 @@ chrome.storage.local                        ← single source of truth; pages re
 - `lib/farm.js` holds the farm and kitchen rules (crops, animals, recipes, boosts, happiness), also with no Chrome calls. `lib/farm-art.js` draws every crop, animal and dish as SVG. `scripts/farm.js` is the farm, `scripts/kitchen.js` is the kitchen, `styles/places.css` is how both look, `scripts/garden.js` walks you between the places, and `scripts/cooking.js` is the cooking game.
 - `scripts/offscreen.js` is the sound engine: rain, waves, birds, chimes and the fire are built from filtered noise and oscillators. `lib/tracks.js` stores your own music files in IndexedDB.
 - `lib/stats.js` turns the history into streaks, totals and per-day numbers.
+- `lib/move.js` checks a garden that comes in from a saved file or an older copy, and only lets in what makes sense. `scripts/moving.js` shows it to you first.
+- A browser ties an unpacked extension's data to its id, and normally makes that id from the folder's path. The `key` in `extension/manifest.json` gives Focus Garden the same id in every folder, which is why a new version finds your garden.
+- Outside of the game, `manifest.json`, `background.js` and `moving/` are the moving helper. Whoever updates a copy from 1.7 or older in place gets it instead of the game. It still has the old id, so it can read the old garden, and it sends everything over to the new one. The two tiny pages `popup.html` and `garden.html` are for browsers that still run the old version when the files change: they load the helper.
+- After an update by hand, browsers sometimes start the new `background.js` too early, or go on running the old one. So the popup and the garden ask it which version it is. If the answer is wrong or doesn't come, they load the extension once more, and tabs that were napping open again (`reviveBackground()` in `lib/store.js`).
 - Blocking uses session rules, which Chrome clears automatically on restart. On startup the worker rebuilds them from storage (or finishes a session whose time ran out while Chrome was closed), so a site can't end up blocked forever.
 
 ## Development
 
-No build step and no dependencies. Edit the files, then press the reload icon on the extension's card in `chrome://extensions`.
+No build step and no dependencies. Edit the files in `extension/`, then press the reload icon on the extension's card in `chrome://extensions`.
 
 - `dev/preview.html` shows every plant at every growth stage, plus every pot and every pet. Serve the folder (`python -m http.server`) and open `/dev/preview.html`.
 - `dev/make_icons.py` redraws the toolbar icons (needs Python and Pillow).
 - `dev/e2e_test.py` loads the extension in headless Microsoft Edge and clicks through the whole flow: the first-run guide and intro, picking and buying seeds, coins and the game rules (boosts, rare plants, plots, the sky), blocking, the cute blocked page, giving up, a real 1-minute session blooming, breaks, the garden's plots and panels, walking between parts of the garden, digging plants up and putting them back, adopting and equipping pets, focus sounds and your own music, allowed music sites, napping tabs coming back, settings and the night sky. It uses only Python's standard library and takes 4 to 6 minutes. Each run uses a fresh browser profile, so a run you stopped half way can't get in the way of the next one. Run `python dev/e2e_test.py real` to test the extension exactly as shipped, or `python dev/e2e_test.py granted shots` to test the cute blocked page and re-take the screenshots in `docs/screenshots`.
-- `dev/farm_test.py` checks the three places, the farm, the kitchen and the cooking game (it really plays a dish) in about a minute. It can run at the same time as the other test. Add `shots` to re-take the farm and kitchen screenshots.
+- `dev/farm_test.py` checks the three places, the farm, the kitchen and the cooking game (it really plays a dish) in about a minute and a half. It can run at the same time as the other test. Add `shots` to re-take the farm and kitchen screenshots.
 - `dev/garden_test.py` checks the garden that never fills up, its six parts, the shovel, choosing flowers, switching pots, naming pets, the animals that land on your plants and all 19 plants in about a minute. Add `shots` to re-take the pictures of the garden's parts.
-- `dev/update_test.py` plays a little in every older version, updates it while a flower is growing, and checks that nothing got lost. It takes about a minute.
+- `dev/update_test.py` plays a little in every older version, updates it while a flower is growing, lets the helper move the garden, and compares everything. Then it does the same with a saved file. It takes about 20 seconds per version. Add version numbers to check only those, like `python dev/update_test.py 1.0.0 1.7.0`.
+- `dev/moving_test.py` checks everything else about moving: files that aren't gardens, choosing between two gardens, switching back, the wrong folder, music, napping tabs, browsers that restart or start a new version too early, and a newer version from another folder. It takes about a minute and a half.
+- A new version needs its number in four places: both `manifest.json` files, `background.js` and `extension/lib/store.js`. `dev/moving_test.py` checks that they match.
+- All of these tests run in Edge. To use another browser, put the path of its program into the environment variable `BROWSER`.
 - To debug the service worker, click **service worker** on the extension's card.
 
 ## License

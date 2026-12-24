@@ -8,8 +8,9 @@ import base64, json, os, sys, tempfile, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP, close as close_browser, launch, save_picture
 
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SHOTS = os.path.join(SRC, "docs", "screenshots")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "extension")
+SHOTS = os.path.join(ROOT, "docs", "screenshots")
 sys.stdout.reconfigure(encoding="utf-8")
 prof = tempfile.mkdtemp(prefix="fg-farm-")
 proc, ws = launch(SRC, prof)
@@ -343,6 +344,32 @@ try:
     check(q("document.activeElement.id") == "ck-go", "cooking opens with Start focused")
     q("document.querySelector('#cook [data-close]').click(); 1"); time.sleep(0.3)
     check(farm()["pantry"] == pantry, "closing the game halfway uses nothing up")
+
+    def key(k, down=True, repeat=False):
+        c.send("Input.dispatchKeyEvent", {"type": "rawKeyDown" if down else "keyUp", "key": k, "code": "Space" if k == " " else k,
+                                          "windowsVirtualKeyCode": {"ArrowLeft": 37, "ArrowRight": 39, " ": 32}[k], "autoRepeat": repeat}, g)
+
+    def one_round(step):
+        """A dish with just this round, waiting on its start card."""
+        q("document.getElementById('cook').close(); 1"); time.sleep(0.2)
+        q(f"""Promise.all([import('./scripts/cooking.js'), import('./lib/farm.js')]).then(([game, f]) => {{ game.playRecipe({{dialog: document.getElementById('cook'), recipe: {{...f.recipeById('toast'), steps: ['{step}']}},
+            sounds: {{pop() {{}}, chime() {{}}}}, finish: async () => ({{ok: false}}), eat() {{}}, again() {{}}}}); return 1; }})""")
+        until(g, "document.activeElement.id === 'ck-go'", 3)
+
+    # Press Start with the mouse and never click into the game: the keys have to work anyway.
+    left = lambda sel: q(f"parseFloat(document.querySelector('{sel}')?.style.left)")
+    one_round("mix"); mouse("#ck-go"); time.sleep(0.2); was = left(".ck-bowl")
+    key("ArrowRight"); time.sleep(0.3); right = left(".ck-bowl"); c.send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 500, "y": 420}, g); time.sleep(0.1); nudged = left(".ck-bowl"); key("ArrowRight", False)
+    key("ArrowLeft"); time.sleep(0.5); back = left(".ck-bowl"); key("ArrowLeft", False)
+    check(was < right <= nudged and back < right, f"the arrow keys move the bowl right after Start, without a click first ({was:.0f} > {right:.0f} > {nudged:.0f} > {back:.0f})")
+    one_round("stir"); mouse("#ck-go"); time.sleep(0.2); was = left(".ck-spoon"); key("ArrowRight"); time.sleep(0.3); key("ArrowRight", False)
+    check(left(".ck-spoon") > was, "and the spoon")
+    one_round("chop"); mouse("#ck-go"); time.sleep(0.2); key(" "); key(" ", False); cut = until(g, "document.querySelectorAll('.ck-line.cut').length === 1", 2)
+    one_round("heat"); mouse("#ck-go"); time.sleep(0.2); key(" "); key(" ", False)
+    check(cut and until(g, "!!document.querySelector('.ck-fry.flip')", 2), "Space cuts and flips right after Start too")
+    key("ArrowRight"); one_round("mix"); time.sleep(0.6); key("ArrowRight", repeat=True); time.sleep(0.2); waits = q("!document.querySelector('.ck-bowl')"); key("ArrowRight", False)
+    key("ArrowLeft"); check(waits and until(g, "parseFloat(document.querySelector('.ck-bowl')?.style.left) < 45", 2), "pressing an arrow key starts such a round, but not one you were still holding"); key("ArrowLeft", False)
+    q("document.getElementById('cook').close(); 1"); time.sleep(0.2)
     q("document.querySelector('#recipes [data-cook=burger]').click(); 1"); time.sleep(0.3)
 
     def space():

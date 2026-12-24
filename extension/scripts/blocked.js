@@ -1,11 +1,11 @@
-import { loadAll } from '../lib/store.js';
+import { loadAll, originalFrom } from '../lib/store.js';
 import { plantSVG, speciesName } from '../lib/plants.js';
 import { formatClock, spokenTimeLeft } from '../lib/stats.js';
 
 const $ = (id) => document.getElementById(id);
 
 // The blocking rule passes the page you tried to open after the "#".
-const original = decodeURIComponent(location.hash.slice(1) || '');
+const original = originalFrom(location.href) || '';
 let host = '';
 try {
   host = new URL(original).hostname.replace(/^www\./, '');

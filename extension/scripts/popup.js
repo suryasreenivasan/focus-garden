@@ -1,4 +1,4 @@
-import { loadAll, saveSettings, saveChoice, sendMessage, PRESETS, LIMITS } from '../lib/store.js';
+import { loadAll, saveSettings, saveChoice, sendMessage, reviveBackground, PRESETS, LIMITS } from '../lib/store.js';
 import { plantSVG, potOnlySVG, speciesName } from '../lib/plants.js';
 import { SEEDS, seedById, potById, levelInfo } from '../lib/catalog.js';
 import { computeStats, formatClock, spokenTimeLeft, formatMinutes } from '../lib/stats.js';
@@ -578,3 +578,4 @@ buildChips();
 chrome.storage.onChanged.addListener((_c, area) => area === 'local' && refresh());
 refresh();
 setInterval(() => state?.session && renderRunning(false), 250);
+reviveBackground(4000);

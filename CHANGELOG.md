@@ -2,6 +2,25 @@
 
 Every version of Focus Garden, newest first.
 
+## 1.8.0 (2026-12-24)
+
+Updating is easy now: load the new version from any folder, and your garden is already there.
+
+### New
+- **Update from any folder.** Download the new version, unzip it wherever you like, press **Load unpacked** and choose the folder called `extension`. Your plants, coins, pets, farm, settings and songs are all there. There's nothing to delete first and nothing to allow again, and a flower that's growing keeps growing.
+- **Old gardens move in by themselves.** If you have 1.7 or older, your garden has to move to its new home once. Update your old copy one last time, and a page shows you the last step. Then everything comes over, your own songs included. ([How to update](README.md#already-have-it-how-to-update))
+- **Load a saved garden.** The file from **Download my data** can go back in, from any version. You find it in the settings, and in the guide of a new garden. That also works for another browser or another computer.
+- **Two gardens?** You see both, with their plants and pets, and choose which one to keep. If you change your mind, the settings can switch back until you close your browser.
+
+### Changed
+- The game is in the folder called `extension` now, and that's the one to load. If you choose the folder around it, a page shows you the right one.
+- Focus Garden tells you when it has been updated, and the settings show which version you have.
+- **Updates repair themselves.** Now and then a browser starts a new version too early, or goes on running a part of the old one. Focus Garden notices that as soon as you open it, and puts it right.
+
+### Fixed
+- **The cooking game listens to your keys right away.** You had to click on the game first before the arrow keys or the space bar did anything.
+- **Napping tabs come back to exactly the page they were on.** An address with special characters, like a search for "c++", could come back as a slightly different one. And with a lone % in the address, the napping page didn't show your plant.
+
 ## 1.7.0 (2026-12-23)
 
 Animals that sit on your flowers, a garden that starts small and cozy, and names for everyone (even for dinner).

@@ -1,0 +1,45 @@
+/* ==========================================================================
+   Moving a garden in: loading a saved one, choosing between two, and the welcome
+   ========================================================================== */
+.panel.moving-panel { width: min(620px, calc(100vw - 32px)); }
+.moving-panel .file-btn { margin-top: 0; }
+.moving-panel .error { margin-top: 12px; font-weight: 700; }
+.moving-panel .error:empty { display: none; }
+.tour-move { margin-top: 14px; }
+
+.move-steps { list-style: none; counter-reset: step; margin: 16px 0 18px; padding: 0; display: grid; gap: 10px; }
+.move-steps li { counter-increment: step; position: relative; padding: 4px 0 4px 46px; min-height: 34px; color: var(--ink-2); line-height: 1.5; }
+.move-steps li strong { color: var(--ink); }
+.move-steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 32px; height: 32px; display: grid; place-items: center;
+  border: 3px solid var(--ol); border-radius: 50%; background: linear-gradient(#ffe68a, #f4b52c); color: var(--ol); font: 900 1rem/1 var(--font-game);
+}
+
+/* A little piece of the garden, with its newest plants */
+.yard {
+  display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 150px; padding: 0 14px 12px; overflow: hidden;
+  border: 3px solid var(--ol); border-radius: 18px; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.08);
+  background: linear-gradient(#bfe6ff, #e6f6ff 66%, #8fd07a 66%, #6fbf5e);
+}
+.yard .plant { flex: 0 1 92px; min-width: 0; }
+.yard .squishy { flex: 0 1 44px; min-width: 24px; height: auto; margin-bottom: -4px; }
+.yard p { margin: 0 0 6px; font: 900 1rem/1.2 var(--font-game); color: #fff; text-shadow: var(--stroke-sm); }
+.moving-panel .yard .plant { animation: move-in 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.moving-panel .yard .plant:nth-child(2) { animation-delay: 0.08s; }
+.moving-panel .yard .plant:nth-child(3) { animation-delay: 0.16s; }
+.moving-panel .yard .plant:nth-child(4) { animation-delay: 0.24s; }
+.moving-panel .yard .plant:nth-child(5) { animation-delay: 0.32s; }
+
+.gardens { list-style: none; margin: 14px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.gardens li { display: flex; flex-direction: column; gap: 8px; }
+.gardens h3 { margin: 0; font: 900 1.05rem/1.2 var(--font-game); }
+.gardens .yard { height: 118px; padding: 0 10px 8px; }
+.gardens .yard .plant { flex-basis: 76px; }
+.gardens .what { flex: 1; color: var(--ink-2); line-height: 1.45; }
+.gardens .btn { width: 100%; }
+
+.arrived-what { margin: 14px 0; font-size: 1.05rem; line-height: 1.5; }
+#arrived .tour-perm { margin: 0 0 14px; }
+#arrived .tour-perm p { margin: 0 0 10px; }
+#arrived-note { margin: 0 0 16px; }
+#arrived-note:empty { display: none; }

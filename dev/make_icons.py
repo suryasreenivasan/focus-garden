@@ -7,7 +7,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 S = 1024  # draw big, then shrink for smooth edges
-OUT = Path(__file__).resolve().parent.parent / "icons"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "extension" / "icons"
 
 
 def leaf(d, cx, cy, w, h, angle, fill):
@@ -59,7 +60,7 @@ def main():
     big = draw()
     for size in (16, 32, 48, 128):
         big.resize((size, size), Image.LANCZOS).save(OUT / f"icon-{size}.png")
-    big.resize((512, 512), Image.LANCZOS).save(OUT.parent / "docs" / "logo.png")
+    big.resize((512, 512), Image.LANCZOS).save(ROOT / "docs" / "logo.png")
     print("icons written to", OUT)
 
 
