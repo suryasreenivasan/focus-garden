@@ -234,7 +234,22 @@ dialog.cook { width: min(780px, calc(100vw - 32px)); }
 .ck-burst { position: absolute; left: 50%; top: 110px; pointer-events: none; }
 .ck-burst span { position: absolute; width: 10px; height: 10px; border-radius: 3px; animation: ck-burst 1s ease-out both; }
 @keyframes ck-burst { to { transform: translate(var(--x), var(--y)) rotate(260deg); opacity: 0; } }
-.eat-show { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(40, 25, 40, 0.55); animation: fade-in 0.2s ease; }
+/* A dish with meat in it: the animal floats up with a halo, and gets a few kind words */
+.tribute { margin: 0; padding: 6px 14px 7px; border-radius: 14px; background: #fff1c9; color: #6b4a2c; font: 800 0.95rem/1.35 var(--font); font-style: italic; text-wrap: balance; }
+.angel { position: absolute; z-index: 3; right: 22px; top: 64px; width: 74px; animation: ascend 3.4s ease-in-out 0.5s both, hover-up 2.6s ease-in-out 3.9s infinite alternate; pointer-events: none; }
+.angel .animal { position: relative; display: block; width: 100%; }
+.angel .wings { position: absolute; left: -31%; top: 6%; width: 162%; animation: wing-beat 0.5s ease-in-out infinite alternate; transform-origin: 50% 70%; }
+.angel::before {
+  content: ''; position: absolute; z-index: 1; left: 50%; top: -15px; width: 38px; height: 9px; border-radius: 50%; border: 4px solid #ffd54f; transform: translateX(-50%) rotate(-6deg);
+  box-shadow: 0 0 0 1.5px var(--ol), inset 0 0 0 1.5px var(--ol), 0 0 14px #ffe27a;
+}
+@keyframes ascend { from { transform: translate(-86px, 96px) scale(0.3); opacity: 0; } 35% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes hover-up { to { transform: translateY(-7px); } }
+@keyframes wing-beat { to { transform: scaleY(0.72); } }
+.eat-card .angel { top: 30px; right: 26px; animation-delay: 1.7s, 5.1s; }
+.eat-card .tribute { margin: 8px 0 12px; animation: fade-in 0.4s ease 1.7s both; }
+.food .courtesy { flex: none; margin: -2px 0 0; font-size: 0.78rem; font-style: italic; font-weight: 750; color: #a0703c; }
+.eat-show { position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; display: grid; place-items: center; background: rgba(40, 25, 40, 0.55); animation: fade-in 0.2s ease; }
 @keyframes fade-in { from { opacity: 0; } }
 .eat-card { position: relative; width: min(370px, 88%); padding: 22px 26px; text-align: center; border-radius: 26px; border: 4px solid var(--ol); background: #fffdf8; color: #4a3329; box-shadow: 0 7px 0 var(--ol); animation: panel-in 0.3s cubic-bezier(0.3, 1.45, 0.6, 1); }
 .eat-card h3 { font: 900 1.6rem/1.2 var(--font-game); }

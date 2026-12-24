@@ -26,7 +26,7 @@ export const stepsLabel = (recipe) => recipe.steps.map((s) => `<span title="${es
 const praise = (s) => (s >= 0.85 ? 'Perfect!' : s >= 0.6 ? 'Yummy!' : s >= 0.3 ? 'Not bad!' : 'Oopsie!');
 
 /**
- * Play a recipe in `dialog`. `finish(stars)` saves the dish and resolves to { ok, error, result };
+ * Play a recipe in `dialog`. `finish(stars)` saves the dish and resolves to { ok, error, result, words };
  * `eat(stars)` is what the "Eat it now" button does; `again()` goes back to the kitchen.
  */
 export function playRecipe({ dialog, recipe, sounds, finish, eat, again }) {
@@ -321,7 +321,7 @@ export function playRecipe({ dialog, recipe, sounds, finish, eat, again }) {
     }
     sounds.chime();
     stage.innerHTML = `<div class="ck-done"><div class="ck-rays" aria-hidden="true"></div><div class="ck-dish">${dishSVG(recipe.id)}</div><div class="ck-burst" aria-hidden="true"></div>
-      ${starsHTML(stars)}<h3 tabindex="-1">${res.result.first ? 'New dish! ' : ''}${esc(recipe.name)}</h3>
+      ${starsHTML(stars)}<h3 tabindex="-1">${res.result.first ? 'New dish! ' : ''}${esc(recipe.name)}</h3>${res.words}
       <p><strong>${esc(foodBoostText(...recipe.boost))}</strong> for ${stars} focus session${stars === 1 ? '' : 's'} · +${happyFrom(recipe, stars)} garden happiness</p>
       <div class="row"><button type="button" class="gbtn green" id="ck-eat">Eat it now</button><button type="button" class="gbtn white" id="ck-again">Save it for later</button></div></div>`;
     stage.querySelector('h3').focus({ preventScroll: true });

@@ -3,10 +3,10 @@
 // The rules are in lib/farm.js and the background worker saves every action.
 
 import {
-  CROPS, ANIMALS, INGREDIENTS, RECIPES, MEAT_PER_ANIMAL, recipeById, canCook, missingFor, foodBoostText, MAX_BOOSTS, happyFrom, animalPrice, barnFor, isGrown, isRipe, cropLook, cookingWaits, minutesLeft,
+  CROPS, ANIMALS, INGREDIENTS, RECIPES, MEAT_PER_ANIMAL, recipeById, canCook, missingFor, foodBoostText, MAX_BOOSTS, happyFrom, animalPrice, barnFor, isGrown, isRipe, cropLook, cookingWaits, minutesLeft, starOf,
 } from '../lib/farm.js';
 import { itemSVG, dishSVG, starsHTML, heartSVG, animalSVG } from '../lib/farm-art.js';
-import { squishySVG, squishyById } from '../lib/squishies.js';
+import { petName, squishySVG } from '../lib/squishies.js';
 import { plantSVG, speciesName } from '../lib/plants.js';
 import { legacyPot } from '../lib/catalog.js';
 import { coinSVG, esc, burst, draw } from '../lib/ui.js';
@@ -16,6 +16,7 @@ import { farmOpen, gardenMood, pickSeed } from './farm.js';
 
 const $ = (id) => document.getElementById(id);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
 let state = null;
 let ui = null; // { toast, sounds, openPanel, goTo, hearts }
@@ -85,7 +86,7 @@ function renderRoom(ready) {
   const total = foods.reduce((t, x) => t + x.n, 0);
   const room = 4;
   draw($('table-dishes'), foods.length
-    ? foods.slice(0, room).map(({ r, stars, n }) => `<li><button type="button" class="k-dish" data-eat="${r.id}" data-stars="${stars}" title="${esc(`${r.name}: ${foodBoostText(...r.boost)} for ${plural(stars, 'session')}`)}" aria-label="${esc(`Eat ${r.name}: ${foodBoostText(...r.boost)} for ${plural(stars, 'session')}`)}">${n > 1 ? `<span class="count-chip">×${n}</span>` : ''}${dishSVG(r.id)}<span class="k-eat">Eat</span></button></li>`).join('')
+    ? foods.slice(0, room).map(({ r, stars, n }) => `<li><button type="button" class="k-dish" data-eat="${r.id}" data-stars="${stars}" title="${esc(`${r.name}: ${foodBoostText(...r.boost)} for ${plural(stars, 'session')}${farm.credit[`${r.id}:${stars}`] ? `. Courtesy of ${guests(farm.credit[`${r.id}:${stars}`])}` : ''}`)}" aria-label="${esc(`Eat ${r.name}: ${foodBoostText(...r.boost)} for ${plural(stars, 'session')}`)}">${n > 1 ? `<span class="count-chip">×${n}</span>` : ''}${dishSVG(r.id)}<span class="k-eat">Eat</span></button></li>`).join('')
       + (foods.length > room ? `<li><button type="button" class="k-dish k-more" data-open="fridge">+${foods.length - room} in the fridge</button></li>` : '')
     : `<li class="k-nofood">The table is set. What will you cook${waits ? ' on your break' : ''}?</li>`);
   $('fridge-label').textContent = total ? `Fridge · ${total}` : 'Fridge';
@@ -104,7 +105,7 @@ function renderRoom(ready) {
   const look = art ? `<svg class="k-hat${animal && !isGrown(animal) ? ' baby' : ''}" viewBox="0 0 60 46"><path d="M14 32C2 31 3 14 15 15 16 3 42 3 44 15 57 14 58 31 46 32V43H14Z" fill="#fff" stroke="#3b2a22" stroke-width="3" stroke-linejoin="round"/><path d="M14 35h32" stroke="#3b2a22" stroke-width="2.500"/></svg><span class="k-chef-body">${art}</span>` : '';
   draw($('chef-btn'), look);
   $('k-chef').hidden = !art;
-  $('chef-btn').setAttribute('aria-label', `Chef ${animal?.name || squishyById(pets.equipped[0])?.name || ''}. Ask for a tip`);
+  $('chef-btn').setAttribute('aria-label', `Chef ${animal?.name || (pets.equipped.length ? petName(pets, pets.equipped[0]) : '')}. Ask for a tip`);
 }
 
 const SHELF_ROOM = 15;
@@ -184,6 +185,7 @@ function renderFridge() {
     }).join('')}</ul>`);
   const foods = dishes(farm);
   draw($('fridge-list'), foods.length ? foods.map(({ r, stars, n }) => `<li><div class="item food">${n > 1 ? `<span class="count-chip">×${n}</span>` : ''}${dishSVG(r.id)}${starsHTML(stars)}<h4>${esc(r.name)}</h4>
+      ${farm.credit[`${r.id}:${stars}`] ? `<p class="courtesy">Courtesy of ${esc(guests(farm.credit[`${r.id}:${stars}`]))}</p>` : ''}
       <p class="boost">${esc(foodBoostText(...r.boost))}<br>for ${plural(stars, 'session')} · +${happyFrom(r, stars)} happy</p>
       <button type="button" class="btn btn-pink" data-eat="${r.id}" data-stars="${stars}">Eat</button></div></li>`).join('')
     : '<li class="muted">Your fridge is empty. Cook something cute!</li>');
@@ -247,6 +249,7 @@ function howToGet(id) {
   const grown = mine.filter(isGrown);
   const waiting = meat ? 0 : grown.reduce((t, a) => t + a.waiting, 0);
   const facts = [meat ? `Gives ${MEAT_PER_ANIMAL}` : `1 every ${animal.every} focus minutes`];
+  if (farm.whose[id]) facts.push(`Yours is from ${esc(guests(farm.whose[id]))}`);
   if (waiting) return { text, facts, now: `${waiting} ${waiting === 1 ? 'is' : 'are'} waiting for you on the farm!`, go: 'Go collect' };
   if (grown.length) return { text, facts, now: `${crew(grown)} ${meat ? 'all grown up' : 'making more while you focus'}.`, go: 'Go to your farm' };
   if (mine.length) return { text, facts, now: `${esc(mine[0].name)} is still a baby. Grown up in ${plural(Math.ceil(animal.grow - mine[0].age), 'more focus minute')}.`, go: 'Go to your farm' };
@@ -302,6 +305,39 @@ export function find(id) {
   ui.toast(`${itemSVG(id)}<span>${esc(hint)}</span>`);
 }
 
+// ---------- who's for dinner: dishes with meat thank the animal by name ----------
+
+const COOKED = [
+  (n) => `Courtesy of ${n}. Gone, but never forgotten.`,
+  (n) => `Courtesy of ${n}, who gave it everything. Literally.`,
+  (n) => `Courtesy of ${n}. Thanks for dinner, buddy.`,
+  (n) => `Starring ${n}, in the role of a lifetime.`,
+  (n) => `Made with love, and with ${n}.`,
+  (n) => `In loving memory of ${n}. Best served hot.`,
+];
+const EATEN = [
+  (n) => `You just ate ${n}. ${n} was delicious.`,
+  (n) => `${n} is in a better place now: your tummy.`,
+  (n) => `You and ${n} have never been closer.`,
+  (n) => `Tastes like friendship. And ${n}.`,
+  (n) => `Sorry, ${n}. You were just too tasty.`,
+  (n) => `${n} always wanted to go places. Down the hatch!`,
+];
+/** "Nugget", "Nugget and Pudding", "Nugget and friends" */
+const guests = (list = []) => {
+  const names = [...new Set(list)];
+  return names.length > 2 ? `${names[0]} and friends` : names.join(' and ');
+};
+
+/** The animal in a dish floats by with a halo, and we say a few words. Nothing for a dish without meat. */
+function tribute(recipe, name, lines) {
+  const animal = starOf(recipe);
+  if (!animal) return '';
+  const someone = `a very brave ${animal.name.toLowerCase()}`; // cooked before anybody kept track of names
+  const line = name ? pickOne(lines)(name) : lines === COOKED ? `Courtesy of ${someone}.` : `You just ate ${someone}. It was delicious.`;
+  return `<span class="angel" aria-hidden="true"><svg class="wings" viewBox="0 0 120 60" focusable="false"><g fill="#fff" stroke="#3b2a22" stroke-width="3" stroke-linejoin="round"><path d="M52 40C40 10 14 2 4 10c-3 8 2 14 8 16-3 6 3 12 9 12-1 7 8 11 14 9 5 5 13 2 17-7Z"/><path d="M68 40c12-30 38-38 48-30 3 8-2 14-8 16 3 6-3 12-9 12 1 7-8 11-14 9-5 5-13 2-17-7Z"/></g></svg>${animalSVG(animal.id)}</span><p class="tribute">${esc(line)}</p>`;
+}
+
 // ---------- eating and cooking ----------
 
 async function eatDish(id, stars, host) {
@@ -310,16 +346,20 @@ async function eatDish(id, stars, host) {
     ui.toast(`<span>${esc(res?.error || 'That dish is gone.')}</span>`, 'bad');
     return false;
   }
-  const { before, after, kind, v, left } = res.result;
+  const { before, after, kind, v, left, thanks } = res.result;
+  const words = tribute(recipeById(id), thanks, EATEN);
   const show = document.createElement('div');
   show.className = 'eat-show';
-  show.innerHTML = `<div class="eat-card" role="status"><div class="eat-dish">${dishSVG(id)}</div><div class="ck-burst" aria-hidden="true"></div><h3>Nom nom nom!</h3>
+  show.innerHTML = `<div class="eat-card" role="status"><div class="eat-dish">${dishSVG(id)}</div><div class="ck-burst" aria-hidden="true"></div><h3>Nom nom nom!</h3>${words}
     <div class="mood-bar big"><i style="width:${before}%"></i><em>${after} / 100 happy</em></div><p><strong>${esc(foodBoostText(kind, v))}</strong> for ${plural(left, 'focus session')}</p></div>`;
+  show.popover = 'manual'; // on top of everything, however small the panel is that you're eating in
   host.appendChild(show);
+  show.showPopover();
   const dish = show.querySelector('.eat-dish');
   [250, 750, 1250].forEach((ms, i) => setTimeout(() => { dish.dataset.bites = String(i + 1); ui.sounds.pop(); }, ms));
   setTimeout(() => { show.querySelector('.mood-bar i').style.width = `${after}%`; burst(show.querySelector('.ck-burst')); ui.sounds.chime(); }, 1650);
-  await new Promise((r) => { const t = setTimeout(r, 4200); show.addEventListener('click', () => { clearTimeout(t); r(); }); });
+  if (words) setTimeout(() => { if (show.isConnected) ui.sounds.call(starOf(recipeById(id)).id, { soft: true }); }, 2300); // a faint voice from above
+  await new Promise((r) => { const t = setTimeout(r, words ? 6200 : 4200); show.addEventListener('click', () => { clearTimeout(t); r(); }); });
   show.remove();
   return true;
 }
@@ -340,7 +380,7 @@ export function openRecipe(id) {
     finish: async (stars) => {
       const res = await sendMessage({ type: 'cook', recipe: id, stars, began });
       if (res?.result?.compost) ui.toast('<span>The peelings became <strong>+1 compost</strong> for your farm</span>');
-      return res;
+      return { ...res, words: res?.ok ? tribute(recipe, res.result.thanks, COOKED) : '' };
     },
     eat: async (stars) => { await eatDish(id, stars, $('cook')); back(); },
     again: back,

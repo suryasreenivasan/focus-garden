@@ -100,21 +100,15 @@
 .hive:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .hive.squished > svg { animation: squish 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .hive i { position: absolute; left: 38%; top: 52%; width: 27%; animation: bee-a 9s ease-in-out infinite; }
-.hive i + i { animation: bee-b 11s ease-in-out -4s infinite; }
 .bee { display: block; width: 100%; }
-.bee-wings { transform-origin: 17px 14px; animation: flutter 0.16s linear infinite alternate; }
+.bee-wings { transform-origin: 17px 14px; animation: bee-wings 0.16s linear infinite alternate; }
 .world[data-sky='night'] .hive i { display: none; } /* the bees are asleep inside */
 .world.zoomed .hive { opacity: 0; visibility: hidden; }
-@keyframes flutter { to { transform: scaleY(0.6); } }
+@keyframes bee-wings { to { transform: scaleY(0.6); } }
 @keyframes bee-a {
   0%, 100% { transform: translate(0, 0) scale(0.5); opacity: 0; } 6% { opacity: 1; transform: translate(-60%, -40%); } 25% { transform: translate(-260%, -150%) rotate(8deg); }
   40% { transform: translate(-390%, 20%) rotate(-6deg); } 41% { transform: translate(-390%, 20%) scaleX(-1); } 66% { transform: translate(-170%, 90%) scaleX(-1) rotate(8deg); }
   90% { transform: translate(-30%, 10%) scaleX(-1); opacity: 1; } 96% { opacity: 0; transform: translate(0, 0) scale(-0.5, 0.5); }
-}
-@keyframes bee-b {
-  0%, 100% { transform: translate(0, 0) scale(0.5); opacity: 0; } 6% { opacity: 1; transform: translate(-40%, -90%); } 30% { transform: translate(-160%, -290%) rotate(-8deg); }
-  50% { transform: translate(-40%, -330%) scaleX(-1); } 72% { transform: translate(120%, -190%) scaleX(-1) rotate(10deg); } 73% { transform: translate(120%, -190%); }
-  92% { transform: translate(20%, -20%); opacity: 1; } 97% { opacity: 0; transform: translate(0, 0) scale(0.5); }
 }
 
 /* ---------- the farm ---------- */
@@ -153,6 +147,8 @@
 .roamer.flip .critter-body .animal { transform: scaleX(-1); }
 .roamer.walking .critter-body { animation: hop 0.5s ease-in-out infinite; }
 .roamer.calling .critter-body { animation: squish 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.roamer.nope .critter-body { animation: nope 0.6s ease-in-out; }
+@keyframes nope { 15%, 45%, 75% { translate: -7px 0; rotate: -5deg; } 30%, 60%, 90% { translate: 7px 0; rotate: 5deg; } }
 .critter:hover .critter-body { rotate: -3deg; }
 .critter-name {
   display: inline-flex; align-items: center; gap: 4px; margin-top: -4px; padding: 1px 9px 2px; border-radius: 10px; border: 2.5px solid var(--ol);
@@ -235,7 +231,16 @@
 .critter-card { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto 40px; align-items: center; gap: 14px; }
 .cc-pic .animal { height: 76px; width: auto; }
 .cc-info p { font-size: 0.82rem; font-weight: 700; color: #6e5548; margin: 3px 0 4px; }
-.cc-info input { width: 100%; max-width: 200px; box-sizing: border-box; padding: 1px 9px; font: 900 1rem/1.3 var(--font-game); background: #fff; color: var(--ol); }
+.cc-name {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-left: -8px; padding: 1px 8px 2px; cursor: pointer; border-radius: 10px;
+  font: 900 1.12rem/1.3 var(--font-game); color: var(--ol); transition: background 0.15s ease;
+}
+.cc-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-name .pencil { flex: none; transition: transform 0.15s ease; }
+.cc-name:hover { background: rgba(255, 255, 255, 0.75); }
+.cc-name:hover .pencil { transform: rotate(-12deg) scale(1.15); }
+.cc-name:focus-visible { outline: 3px solid var(--focus-ring); }
+.game .btn.off { opacity: 0.62; }
 .cc-bar { height: 11px; border-radius: 99px; border: 2.5px solid var(--ol); background: #eadfd3; overflow: hidden; }
 .cc-bar i { display: block; height: 100%; background: linear-gradient(#a5ee86, #48b941); }
 .cc-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
@@ -264,12 +269,12 @@
 .k-lights i {
   position: absolute; left: calc(2% + var(--n) * 4.36%); top: 24px; width: 12px; height: 16px; border: 2px solid var(--ol);
   border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: #ffe27a; box-shadow: 0 0 14px 5px rgba(255, 220, 120, 0.55);
-  animation: twinkle 3s ease-in-out infinite; animation-delay: calc(var(--n) * -0.37s);
+  animation: k-lights 3s ease-in-out infinite; animation-delay: calc(var(--n) * -0.37s);
 }
 .world[data-sky='night'] .k-lights i { box-shadow: 0 0 22px 10px rgba(255, 214, 110, 0.7); }
 .k-lights i:nth-of-type(3n) { background: #ffb3ca; }
 .k-lights i:nth-of-type(3n + 1) { background: #9fdcd6; }
-@keyframes twinkle { 50% { opacity: 0.6; } }
+@keyframes k-lights { 50% { opacity: 0.6; } }
 
 .kit { position: absolute; left: 50%; bottom: 0; width: calc(var(--u) * 100); height: calc(var(--u) * 62.5); transform: translateX(-50%); font-size: calc(var(--u) * 1.25); }
 .kit > * { position: absolute; }
@@ -373,7 +378,6 @@
 .k-chef-body { display: block; transform-origin: 50% 95%; animation: idle-bob 2.8s ease-in-out infinite; }
 .kit .k-hat { position: absolute; z-index: 1; left: 24%; top: -20%; width: 52%; rotate: -5deg; }
 .kit .k-hat.baby { top: 6%; left: 28%; width: 42%; }
-.world > .eat-show { z-index: 50; }
 
 /* ---------- smaller screens ---------- */
 @media (max-width: 860px) {
@@ -401,7 +405,7 @@
   .critter-card { grid-template-columns: 54px minmax(0, 1fr) 40px; gap: 4px 10px; }
   .cc-pic .animal { height: 50px; }
   .cc-info p { display: none; }
-  .cc-info input { margin-bottom: 4px; }
+  .cc-name { margin-bottom: 4px; }
   .cc-acts { grid-column: 1 / -1; grid-row: 2; justify-content: center; flex-wrap: nowrap; gap: 5px; }
   .cc-acts .btn { font-size: 0.7rem; padding: 0.2em 0.5em; }
   .cc-acts .food-item { display: none; }
@@ -442,6 +446,5 @@
 @media (prefers-reduced-motion: reduce) {
   .farm-scene .blades, .k-lights i, .k-steam path, .k-lid, .k-fire, .k-chef-body, .critter-body, .critter-gift, .hive i, .bee-wings { animation: none; }
   .hive i { translate: -230% -120%; }
-  .hive i + i { translate: 110% -180%; }
   .k-steam path { opacity: 0.6; }
 }

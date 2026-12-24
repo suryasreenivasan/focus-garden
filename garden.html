@@ -48,7 +48,7 @@
       <g class="decos" id="decos" stroke="#5a3f33" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></g>
       <g class="fence" stroke="#5a3f33" stroke-width="3" fill="var(--fence)">
         <rect x="-9" y="262" width="1218" height="9" rx="4"/><rect x="-9" y="282" width="1218" height="9" rx="4"/>
-        <g id="posts"></g>
+        <g id="posts" data-size="0.72"></g>
       </g>
       <path d="M-9 300 C240 280 420 294 600 292 C820 290 980 282 1209 298 V649 H-9Z" fill="url(#grass)" stroke="#5a3f33" stroke-width="3"/>
       <g class="dots"></g>
@@ -108,8 +108,11 @@
         <div class="cu-pets" id="cu-pets" aria-hidden="true"></div>
       </div>
       <button type="button" class="cu-arrow next" id="cu-next" aria-label="Next plot"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M12.5 7l9 9-9 9" fill="none" stroke="#3b2a22" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <p class="cu-hint">Tap a plant to say hi · <kbd>←</kbd> <kbd>→</kbd> switch plots · <kbd>Esc</kbd> zoom out</p>
+      <p class="cu-hint"><span>Tap a plant to say hi · </span>Right-click for a new pot · <kbd>←</kbd> <kbd>→</kbd> switch plots · <kbd>Esc</kbd> zoom out</p>
     </section>
+
+    <!-- Butterflies, bees and birds while they're in the air (scripts/visitors.js). Sitting ones are part of the plant's picture. -->
+    <div class="fliers" id="fliers" aria-hidden="true"></div>
 
     <!-- ===================== The farm ===================== -->
     <section class="place farm-place" id="place-farm" data-in="farm" aria-labelledby="farm-title">
@@ -301,7 +304,7 @@
     <!-- HUD: bottom. Plant from here, or watch the timer while a seed grows. -->
     <div class="action-bar" id="action-bar">
       <button type="button" class="gbtn green big" id="plant-now" data-in="garden"></button>
-      <button type="button" class="gbtn white small" id="change-seed" data-in="garden" data-open="shop">Change seed</button>
+      <button type="button" class="gbtn white small" id="change-seed" data-in="garden" data-open="picker">Change flower</button>
       <div class="timer-chip" id="timer-chip" hidden>
         <svg class="mini-ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false">
           <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(0,0,0,0.12)" stroke-width="6"/>
@@ -318,6 +321,27 @@
   </main>
 
   <!-- ===================== Panels ===================== -->
+
+  <!-- Right-click a plant -->
+  <div class="pot-menu" id="pot-menu" role="group" popover></div>
+
+  <!-- Every time you plant, you choose what: nothing is picked for you. -->
+  <dialog class="panel tone-green" id="picker" aria-labelledby="picker-title">
+    <header class="panel-head">
+      <h2 id="picker-title">What will you grow next?</h2>
+      <button type="button" class="close-btn" data-close aria-label="Close"></button>
+    </header>
+    <form class="picker-form" id="picker-form">
+      <div class="panel-body">
+        <fieldset><legend class="visually-hidden">Pick a flower</legend><div class="pick-seeds" id="pick-seeds"></div></fieldset>
+      </div>
+      <div class="pick-foot">
+        <fieldset><legend>Pot</legend><div class="pick-pots" id="pick-pots"></div></fieldset>
+        <fieldset><legend>Focus</legend><div class="pick-times" id="pick-times"></div></fieldset>
+        <button type="submit" class="gbtn green big" id="pick-plant" disabled>Pick a flower</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog class="panel tone-green" id="shop" aria-labelledby="shop-title">
     <header class="panel-head">
@@ -433,6 +457,23 @@
         <button class="btn btn-secondary" value="cook">Send to the kitchen</button>
       </form>
     </div>
+  </dialog>
+
+  <!-- Whenever somebody moves in, and from the pencil next to a pet's name -->
+  <dialog class="panel tone-pink small-panel" id="name-pet" aria-labelledby="name-title">
+    <header class="panel-head">
+      <h2 id="name-title">A new friend!</h2>
+      <button type="button" class="close-btn" data-close aria-label="Keep the name"></button>
+    </header>
+    <form class="panel-body name-form" id="name-form" autocomplete="off">
+      <div class="name-pic" id="name-pic" aria-hidden="true"></div>
+      <label for="name-input" id="name-label">What will you call it?</label>
+      <div class="name-row">
+        <input type="text" id="name-input" maxlength="14" spellcheck="false" autofocus>
+        <button type="button" class="icon-btn" id="name-idea" title="Another idea" aria-label="Give me an idea"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="4.500" y="4.500" width="23" height="23" rx="6" fill="#fff" stroke="#3b2a22" stroke-width="2.800" transform="rotate(-9 16 16)"/><g fill="#ff7aa6" stroke="#3b2a22" stroke-width="1.200"><circle cx="10.300" cy="12" r="2.500"/><circle cx="16" cy="16" r="2.500"/><circle cx="21.700" cy="20" r="2.500"/><circle cx="20.500" cy="10.300" r="2.500"/><circle cx="11.500" cy="21.700" r="2.500"/></g></svg></button>
+      </div>
+      <button type="submit" class="gbtn green big" id="name-save">That's the one!</button>
+    </form>
   </dialog>
 
   <dialog class="panel tone-purple" id="stickers" aria-labelledby="stickers-title">
@@ -591,7 +632,7 @@
           <div class="tour-text">
             <p class="tour-step">Step 1 of 7</p>
             <h3>Plant a seed</h3>
-            <p>Pick a seed and how long you want to focus, then press <strong>Plant</strong>. You can plant from the toolbar popup or with the big <strong>Plant</strong> button in your garden.</p>
+            <p><strong>Choose a flower</strong> and how long you want to focus, then press <strong>Plant</strong>. You choose a new one every time, in the toolbar popup or with the big green button in your garden.</p>
           </div>
         </li>
         <li class="tour-page" data-art="focus">
@@ -615,7 +656,7 @@
           <div class="tour-text">
             <p class="tour-step">Step 4 of 7</p>
             <h3>Earn coins and level up</h3>
-            <p>Every bloom earns <strong>coins</strong> and XP. Spend coins in the <strong>Shop</strong> on seeds and pots. Lucky blooms come out <strong>Golden</strong>, <strong>Rainbow</strong> or <strong>Moonlit</strong> for extra coins. New plots keep opening, so your garden <strong>never fills up</strong>, and the <strong>shovel</strong> digs up plants you don't want. Between sessions, tap the <strong>dewdrops</strong> that appear on your plants for a bonus coin.</p>
+            <p>Every bloom earns <strong>coins</strong> and XP. Spend coins in the <strong>Shop</strong> on seeds and pots, and <strong>right-click</strong> a plant to switch its pot. Lucky blooms come out <strong>Golden</strong>, <strong>Rainbow</strong> or <strong>Moonlit</strong> for extra coins. New plots keep opening, so your garden <strong>never fills up</strong>, and the <strong>shovel</strong> digs up plants you don't want. Between sessions, tap the <strong>dewdrops</strong> that appear on your plants for a bonus coin.</p>
           </div>
         </li>
         <li class="tour-page" data-art="farm">
@@ -623,7 +664,7 @@
           <div class="tour-text">
             <p class="tour-step">Step 5 of 7</p>
             <h3>Start a little farm</h3>
-            <p>Flowers come first! After <strong>3 flowers</strong> (level 2), follow the signs on the right to your <strong>Farm</strong>. It starts empty: plant carrots and wheat, and adopt your first chick for free. You can plant <strong>any time, even while a flower is growing</strong>. Everything grows along with it, so come back when your focus session is over to collect. Keep an animal as a pet, or send it to the kitchen for food.</p>
+            <p>Flowers come first! After <strong>3 flowers</strong> (level 2), follow the signs on the right to your <strong>Farm</strong>. It starts empty: plant carrots and wheat, and adopt your first chick for free. You can plant <strong>any time, even while a flower is growing</strong>. Everything grows along with it, so come back when your focus session is over to collect. Keep an animal as a pet, or send it to the kitchen once it's grown up.</p>
           </div>
         </li>
         <li class="tour-page" data-art="cook">
@@ -639,7 +680,7 @@
           <div class="tour-text">
             <p class="tour-step">Step 7 of 7</p>
             <h3>Adopt pets that help</h3>
-            <p>Pets live in your garden and give coin boosts, like extra coins in the morning. Adopt them in <strong>Pets</strong> and bring up to 3 along. They level up as you focus together.</p>
+            <p>Pets live in your garden and give coin boosts, like extra coins in the morning. Adopt them in <strong>Pets</strong>, give each one a <strong>name</strong> and bring up to 3 along. They level up as you focus together.</p>
             <div class="tour-perm" id="tour-perm">
               <p class="tour-perm-title"><strong>One last thing: give Focus Garden permission to block your websites.</strong></p>
               <p id="perm-text">Then, while you focus, the sites on your block list show your plant and timer. It only asks for <strong>the sites on your block list</strong> and never reads or changes any other site. (If you skip this, those sites are still blocked, but Chrome shows its plain error page instead.)</p>

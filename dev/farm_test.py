@@ -111,6 +111,22 @@ try:
       out.again = say(() => f.eat(farm, {recipe: 'toast', stars: 3}, can));
       f.growFarm(farm, 5); out.left = farm.boosts[0].left;
       out.fade = [f.happyNow({v: 50, day: '2026-01-10'}, '2026-01-10'), f.happyNow({v: 50, day: '2026-01-10'}, '2026-01-12')];
+      // Whose meat is it? Two chickens and a cow, a dish with each, and then a farm from before anybody kept track.
+      const c = f.normalizeFarm(null, 8); const grown = (id, kind, name) => c.animals.push({id, kind, name, age: 999, work: 0, waiting: 0, pet: false});
+      grown('a', 'chicken', 'Nugget'); grown('b', 'cow', 'Mochi'); grown('c', 'chicken', 'Peep'); ['a', 'b', 'c'].forEach(id => f.toKitchen(c, {id}));
+      out.whose = JSON.stringify(c.whose); Object.assign(c.pantry, {rice: 9, carrot: 9, potato: 9, noodles: 9, egg: 9, wheat: 9, lettuce: 9, tomato: 9, cheese: 9, milk: 9, corn: 9, seaweed: 9, mushroom: 9});
+      const curry = () => f.cook(c, {recipe: 'curry', stars: 2}).thanks; out.curries = [curry(), curry(), curry(), curry(), f.cook(c, {recipe: 'burger', stars: 2}).thanks, f.cook(c, {recipe: 'toast', stars: 2}).thanks];
+      const kept = f.normalizeFarm(JSON.parse(JSON.stringify(c)), 8); out.kept = [JSON.stringify(kept.whose) === JSON.stringify(c.whose), JSON.stringify(kept.credit) === JSON.stringify(c.credit)];
+      const eat = (recipe) => { kept.boosts = []; return f.eat(kept, {recipe, stars: 2}, can).thanks; }; out.eaten = [eat('curry'), eat('curry'), eat('curry'), eat('curry'), eat('burger'), eat('toast')]; out.after = JSON.stringify([kept.whose, kept.credit]);
+      const before = f.normalizeFarm({...JSON.parse(JSON.stringify(c)), whose: undefined, credit: undefined, fridge: {'curry:3': 1}, pantry: {...c.pantry, chicken: 1}, boosts: []}, 8);
+      out.before = [f.cook(before, {recipe: 'curry', stars: 3}).thanks, f.eat(before, {recipe: 'curry', stars: 3}, can).thanks];
+      out.junk = JSON.stringify(f.normalizeFarm({...before, whose: {chicken: 'x', beef: [], sock: ['y']}, credit: {'nope:3': ['x']}}, 8).whose);
+      out.stars = f.RECIPES.filter(r => Object.keys(r.needs).some(k => f.ANIMALS.some(a => a.meat === k)) !== !!f.starOf(r)).map(r => r.id);
+      // Collecting everything at once, and planting the same again.
+      const p = f.normalizeFarm(null, 8); out.none = say(() => f.gather(p)); f.plantCrop(p, {tile: 0, crop: 'carrot'}, can); f.plantCrop(p, {tile: 1, crop: 'tomato'}, can); f.plantCrop(p, {tile: 2, crop: 'wheat'}, can); p.patch[0].min = p.patch[1].min = 99;
+      p.animals.push({id: 'h', kind: 'chicken', name: 'Hen', age: 999, work: 0, waiting: 2, pet: false}); p.compost = 0; const g1 = f.gather(p); out.gather = [g1.got.egg, g1.got.carrot > 0, g1.got.tomato > 0, g1.got.wheat, g1.was.map(x => x.crop).join(), p.patch.slice(0, 3).map(x => x && x.crop).join()];
+      const poor = f.plantAgain(JSON.parse(JSON.stringify(p)), {was: g1.was}, {coins: 2, level: 8}); const all = f.plantAgain(p, {was: g1.was}, {coins: 50, level: 8}); out.replant = [poor.planted, poor.cost, all.planted, all.cost, p.patch.slice(0, 3).map(x => x.crop).join(), say(() => f.plantAgain(p, {was: g1.was}, {coins: 50, level: 8}))];
+      out.tooEarly = say(() => f.plantAgain(f.normalizeFarm(null, 2), {was: [{tile: 0, crop: 'cocoa'}]}, {coins: 99, level: 2}));
       const plain = g.bloomReward({minutes: 25, firstToday: false, rand: () => 0.99, date: new Date(2026, 0, 1, 12)});
       const fed = g.bloomReward({minutes: 25, firstToday: false, rand: () => 0.99, date: new Date(2026, 0, 1, 12), food: [{kind: 'percent', v: 20, label: 'Burger'}, {kind: 'flat', v: 5, label: 'Fries'}], mood: {name: 'Happy', percent: 10}});
       out.coins = [plain.coins ?? plain.earned, fed.coins ?? fed.earned, fed.lines.map(l => l.label)];
@@ -121,7 +137,12 @@ try:
     check(r["honey"] == 1 and r["compost"] == 1 and r["rich"] == 1, f"a flower gives the kitchen honey, cooking gives the farm compost, compost gives one more crop ({r['honey']}, {r['compost']}, {r['rich']})")
     check(r["recipes"] >= 25 and not r["badRecipe"] and not r["badArt"], f"all {r['recipes']} recipes can be made from things you grow and have a drawing ({r['badRecipe']} {r['badArt']})")
     check("focus" in r["early"] and "level" in r["locked"] and "coin" in r["poor"], "unripe crops, locked seeds and missing coins are refused with a reason")
-    check("baby" in r["baby"] and "Pets never" in r["pet"], "babies and pets can't be sent to the kitchen")
+    check("still growing" in r["baby"] and "Pets never" in r["pet"], "babies and pets can't be sent to the kitchen")
+    check(r["whose"] == '{"chicken":["Nugget","Nugget","Nugget","Peep","Peep","Peep"],"beef":["Mochi","Mochi","Mochi"]}' and r["curries"] == ["Nugget"] * 3 + ["Peep", "Mochi", ""], f"the kitchen remembers who every piece of meat came from ({r['curries']})")
+    check(r["kept"] == [True, True] and r["eaten"] == ["Nugget"] * 3 + ["Peep", "Mochi", ""] and r["after"] == '[{"chicken":["Peep","Peep"],"beef":["Mochi","Mochi"]},{}]', f"and who each dish in the fridge is courtesy of ({r['eaten']}, {r['after']})")
+    check(r["before"] == ["", ""] and r["junk"] == "{}" and not r["stars"], f"meat and dishes from an older version just don't have a name ({r['before']}, {r['junk']}, {r['stars']})")
+    check("Nothing is ready" in r["none"] and r["gather"] == [2, True, True, None, "carrot,tomato", ",,wheat"], f"Collect all takes the ripe crops and the animals' goodies, and leaves what's still growing ({r['gather']})")
+    check(r["replant"][:5] == [1, 0, 2, 3, "carrot,tomato,wheat"] and "coins" in r["replant"][5] and "coins" in r["tooEarly"], f"planting the same again costs the same, as far as your coins go ({r['replant']})")
     check(r["eggs"] == 6 and r["meat"].get("chicken") == 3 and r["gone"] == 0, f"a grown chicken lays up to 6 eggs, and sending it to the kitchen gives 3 chicken ({r['meat']})")
     check("missing" in r["missing"] and r["again"] != "ok", "you can't cook without ingredients or eat the same dish twice")
     check(r["ate"]["left"] == 3 and r["left"] == 2 and r["ate"]["after"] > r["ate"]["before"], "a 3-star dish boosts 3 sessions and cheers up the garden")
@@ -158,6 +179,9 @@ try:
     q("window.said = []; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => n.classList?.contains('bubble') && said.push(n.textContent)))).observe(document.getElementById('barnyard'), {childList: true, subtree: true}); 1")
     q("document.getElementById('first-chick').click(); 1")
     check(until(g, "document.querySelectorAll('#barnyard .animal').length === 1 && document.getElementById('gate-sign').hidden") and farm()["animals"][0]["name"] == "Nugget", "adopting the free chick brings the farm to life")
+    check(until(g, "document.getElementById('name-pet').open && document.activeElement.id === 'name-input'", 4) and "your chick" in q("document.getElementById('name-label').textContent"), "and a popup asks what you'll call it")
+    c.send("Input.insertText", {"text": "Kevin"}, g); q("document.getElementById('name-save').click(); 1")
+    check(until(g, "!document.getElementById('name-pet').open && document.querySelector('.critter-name').textContent.trim() === 'Kevin'", 4) and farm()["animals"][0]["name"] == "Kevin", "Kevin it is")
     check(until(g, "said.some((x) => /peep/i.test(x))", 6), "the chick says peep")
     check(until(g, "(() => { const r = [...document.querySelectorAll('.toast')].find(x => x.textContent.includes('Say hi'))?.getBoundingClientRect(); return !!r && r.top > 60 && r.height < 90 && r.width > 180; })()", 4), "and a little message says hi to it")
     check(go("kitchen") and shown("#stove") and not shown("#patch"), "the kitchen is a place too")
@@ -190,7 +214,8 @@ try:
     check(not said["ok"] and "focus session is over, in 15 minutes" in said["error"], f"only cooking waits, and says for how long ({said.get('error')})")
     check(go("kitchen") and shown("#hud-mid #timer-chip") and "cooking waits" in note() and over in note() and q("document.getElementById('menu-title').textContent") == "For your break", "the kitchen shows the timer and says cooking waits")
     q("[1, 2, 3].forEach(() => document.getElementById('stove').click()); 1")
-    check(until(g, "/in 15 minutes/.test(document.getElementById('toasts').innerText)", 3) and not q("document.getElementById('cookbook').open") and q("document.querySelectorAll('#toasts > *').length") == 1, "the stove says when to come back too, once however often you tap it")
+    toasts = lambda: q("[...document.querySelectorAll('#toasts > *')].map(x => x.innerText)")
+    check(until(g, "/in 15 minutes/.test(document.getElementById('toasts').innerText)", 3) and not q("document.getElementById('cookbook').open") and sum("in 15 minutes" in t for t in toasts()) == 1, f"the stove says when to come back too, once however often you tap it ({toasts()})")
     q("document.querySelector('.k-jar[data-ingredient=egg]').click(); 1")
     check(q("document.getElementById('ingredient').open && document.querySelector('#ing-body .cook-wait').textContent.includes('in 15 minutes') && document.querySelector('#ing-body [data-cook=toast]').disabled"), "and so does an ingredient's card")
     q("document.querySelector('#ingredient [data-close]').click(); 1")
@@ -207,8 +232,11 @@ try:
     q("document.getElementById('hive').click(); 1")
     check("1 honey" in q("document.getElementById('toasts').innerText"), "the beehive says what flowers give the kitchen")
     go("farm")
-    q("document.getElementById('harvest-all').click(); 1")
-    check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.patch.every(t => !t))"), "Harvest all picks the ripe crops")
+    coins = q("chrome.storage.local.get('coins').then(d => d.coins)"); q("document.getElementById('harvest-all').click(); 1")
+    check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.patch.every(t => !t))"), "Collect all picks the ripe crops")
+    check(until(g, "[...document.querySelectorAll('.toast button')].some(b => b.textContent === 'Replant · 6 coins')", 3), "and offers to plant the same again, for what the seeds cost")
+    q("[...document.querySelectorAll('.toast button')].find(b => b.textContent.startsWith('Replant')).click(); 1")
+    check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.patch.map(t => t?.crop).join() === 'carrot,wheat,wheat,wheat')", 4) and q("chrome.storage.local.get('coins').then(d => d.coins)") == coins - 6, "one click does it")
     before = farm()
     send({"type": "start", "kind": "focus", "minutes": 25}); send({"type": "giveUp"}); time.sleep(0.4)
     check(farm()["animals"] == before["animals"], "giving up grows nothing")
@@ -223,12 +251,27 @@ try:
     check(shown("#critter-card") and not shown("#seed-dock"), "and shows its card where the seeds were")
     q("document.querySelector('[data-act=pet]').click(); 1")
     check(until(g, "!!document.querySelector('#pet-lane [data-farm-pet=n] .animal')"), "a farm animal kept as a pet walks on the garden lawn")
-    check(q("document.querySelector('[data-act=cook]').disabled"), "a pet's Send to the kitchen button is off")
+    q("document.querySelector('[data-act=cook]').click(); 1")
+    check(until(g, "/Nugget/.test(document.querySelector('.toast.pink')?.innerText || '')", 3) and not q("document.getElementById('bye').open") and len(farm()["animals"]) == 3, f"a pet can't be sent to the kitchen, and it heard you ({q('document.querySelector(`.toast.pink`)?.innerText')!r})")
     apart(); shot("farm-barnyard.png")
     if "shots" in sys.argv:  # the same farm next to a growing flower
         send({"type": "start", "kind": "focus", "minutes": 25}); q("document.querySelector('[data-act=done]').click(); 1")
         q("chrome.storage.local.get('session').then(({session: s}) => { s.startedAt -= 11 * 60000; s.endsAt -= 11 * 60000; return chrome.storage.local.set({session: s}); })"); time.sleep(2.5); q("document.activeElement.blur(); 1")
         apart(); shot("farm-focus.png"); send({"type": "giveUp"}); time.sleep(0.4)
+    # a baby: be patient, you'll get more
+    q("chrome.storage.local.get('farm').then(({farm}) => { farm.animals[2].age = 12; return chrome.storage.local.set({farm}); })"); time.sleep(0.4)
+    q("window.lines = new Set(); document.querySelector('[data-animal=s]').click(); 1"); time.sleep(0.3)
+    for _ in range(12): q("document.querySelector('[data-act=cook]').click(); lines.add([...document.querySelectorAll('.toast.pink')].map(x => x.innerText).join('|')); 1")
+    lines = q("[...lines]")
+    check(len(lines) > 1 and all("Puff" in x and "focus minutes" in x and "|" not in x for x in lines) and any("3 lamb" in x for x in lines), f"a baby isn't dinner yet: funny lines say how long to wait and what you'll get ({lines[:2]})")
+    check(not q("document.getElementById('bye').open") and len(farm()["animals"]) == 3 and q("document.querySelector('[data-animal=s]').closest('li').querySelector('.bubble').textContent").strip() != "" and not send({"type": "toKitchen", "id": "s"})["ok"], "nothing happens to it, and it has an opinion")
+    # renaming: with a right-click, or with the pencil on its card
+    right = "(sel) => document.querySelector(sel).dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true}))"
+    q(f"({right})('[data-animal=m]'); 1"); until(g, "document.getElementById('name-pet').open", 3); q("document.getElementById('name-input').value = 'Sir Loin'; document.getElementById('name-save').click(); 1")
+    check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.animals[1].name === 'Sir Loin')", 4) and until(g, "document.querySelector('[data-animal=m]').closest('li').innerText.includes('Sir Loin')", 4), "right-clicking an animal renames it")
+    q("document.querySelector('[data-animal=n]').click(); 1"); time.sleep(0.3); q("document.querySelector('#critter-card [data-act=rename]').click(); 1"); until(g, "document.getElementById('name-pet').open", 3)
+    q("document.getElementById('name-input').value = 'Clucky'; document.getElementById('name-save').click(); 1")
+    check(until(g, "document.querySelector('.cc-name').innerText.trim() === 'Clucky'", 4) and until(g, "document.querySelector('#pet-lane [data-farm-pet=n] .pet-tag').textContent.trim() === 'Clucky'", 4), "and so does the pencil on its card, in the garden too")
     q("document.querySelector('[data-animal=m]').click(); 1"); time.sleep(0.4); q("document.querySelector('[data-act=cook]').click(); 1"); time.sleep(0.2)
     check(q("document.getElementById('bye').open && document.activeElement.value") == "keep", "sending an animal to the kitchen asks first, with Keep them selected")
     q("document.querySelector('#bye [value=keep]').click(); 1"); time.sleep(0.4)
@@ -296,11 +339,11 @@ try:
     # ---------- the cooking game, with real key presses ----------
     time.sleep(0.9); go("kitchen")
     pantry = farm()["pantry"]
-    q("document.querySelector('#recipes [data-cook=salad]').click(); 1"); time.sleep(0.3)
+    q("document.querySelector('#recipes [data-cook=burger]').click(); 1"); time.sleep(0.3)
     check(q("document.activeElement.id") == "ck-go", "cooking opens with Start focused")
     q("document.querySelector('#cook [data-close]').click(); 1"); time.sleep(0.3)
     check(farm()["pantry"] == pantry, "closing the game halfway uses nothing up")
-    q("document.querySelector('#recipes [data-cook=salad]').click(); 1"); time.sleep(0.3)
+    q("document.querySelector('#recipes [data-cook=burger]').click(); 1"); time.sleep(0.3)
 
     def space():
         for kind in ("keyDown", "keyUp"):
@@ -308,24 +351,31 @@ try:
 
     space()
     check(until(g, "!!document.querySelector('.ck-knife')", 3), "Space starts the chopping round")
-    # A helper that cuts on the line and follows the falling food, through the page's own pointer events.
+    # A helper that cuts on the line, flips on golden and follows the falling food, through the page's own pointer events.
     q("""(() => { const st = document.getElementById('cook-stage'); const go = () => { if (!document.getElementById('cook').open) return; requestAnimationFrame(go);
       const mid = (e) => { const b = e.getBoundingClientRect(); return b.x + b.width / 2; };
       const send = (t, x) => st.dispatchEvent(new PointerEvent(t, {bubbles: true, clientX: x, clientY: 300}));
       const k = st.querySelector('.ck-knife'), l = st.querySelector('.ck-line.now'); if (k && l && Math.abs(mid(k) - mid(l)) < 7) send('pointerdown', mid(k));
+      const a = st.querySelector('.ck-arrow'); if (a && Math.abs(parseFloat(a.style.left) - 70) < 3) send('pointerdown', 600);
       const d = [...st.querySelectorAll('.ck-drop')].filter(x => !x.innerHTML.includes('#b9c4d6') && parseFloat(x.style.top) < 82).sort((a, b) => parseFloat(b.style.top) - parseFloat(a.style.top))[0]; if (d) send('pointermove', mid(d));
     }; go(); return 1 })()""")
     until(g, "document.querySelectorAll('.ck-line.cut').length === 2", 20)
     check(q("""(() => { const cut = document.querySelectorAll('.ck-line.cut').length; return cut > 0 && [...document.querySelectorAll('.ck-slice')].every((x, i) => (parseFloat(x.style.getPropertyValue('--shift')) < 0) === (i < cut)); })()"""), "only the pieces you've cut come apart")
     shot("cooking.png")
-    until(g, "document.querySelector('#cook h3')?.textContent === 'Mix it in!'", 60); space()
-    check(until(g, "!!document.querySelector('.ck-done')", 60), "chop and mix lead to a finished dish")
+    for name in ("Cook it!", "Mix it in!"):
+        until(g, f"document.querySelector('#cook h3')?.textContent === '{name}'", 60); space()
+    check(until(g, "!!document.querySelector('.ck-done')", 60), "chop, cook and mix lead to a finished dish")
     f = farm()
-    check(f["cooked"].get("salad", 0) >= 2 and f["pantry"]["lettuce"] == pantry["lettuce"] - 1 and f["compost"] >= 1, f"playing well earns stars and uses the ingredients ({f['cooked']})")
+    check(f["cooked"].get("burger", 0) >= 2 and f["pantry"]["lettuce"] == pantry["lettuce"] - 1 and f["pantry"]["beef"] == 2 and f["compost"] >= 1, f"playing well earns stars and uses the ingredients ({f['cooked']})")
+    thanks = lambda where: q(f"document.querySelector('{where} .tribute')?.textContent.trim() || ''")
+    check("Sir Loin" in thanks(".ck-done") and shown(".ck-done .angel"), f"and the dish thanks the cow by name ({thanks('.ck-done')!r})")
     time.sleep(1); shot("dish.png")
-    q("document.getElementById('ck-eat').click(); 1")
-    check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.boosts[0]?.kind === 'grow' && d.farm.happy.v > 0)", 5), "eating it gives its boost and makes the garden happier")
-    check(until(g, "!document.querySelector('dialog[open]') && !document.querySelector('.eat-show')", 8) and place() == "kitchen", "then you're back in the kitchen")
+    q("document.getElementById('ck-again').click(); 1"); time.sleep(0.4); q("document.querySelector('#place-kitchen [data-open=fridge]').click(); 1"); time.sleep(0.4)
+    check(shown("#fridge-list .courtesy") and q("document.querySelector('#fridge-list .courtesy').textContent") == "Courtesy of Sir Loin", "so does its card in the fridge")
+    q("document.getElementById('fridge').close(); document.querySelector('#table-dishes [data-eat=burger]').click(); 1")
+    check(until(g, "!!document.querySelector('.eat-show .tribute')", 3) and "Sir Loin" in thanks(".eat-show"), f"and you hear about it when you eat it ({thanks('.eat-show')!r})")
+    check(until(g, "chrome.storage.local.get('farm').then(d => d.farm.boosts[0]?.kind === 'percent' && d.farm.happy.v > 0 && !d.farm.credit['burger:' + d.farm.cooked.burger])", 5), "eating it gives its boost and makes the garden happier")
+    check(until(g, "!document.querySelector('dialog[open]') && !document.querySelector('.eat-show')", 9) and place() == "kitchen", "then you're back in the kitchen")
     check(q("document.querySelectorAll('#mood li').length") == 1, "the garden shows the active boost")
 
     check("Grow a flower" in q("document.getElementById('next-step').innerText"), "all boosted, the kitchen sends you back to grow a flower")

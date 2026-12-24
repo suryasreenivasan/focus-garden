@@ -3,7 +3,7 @@ import { plantSVG, potOnlySVG, speciesName } from '../lib/plants.js';
 import { SEEDS, seedById, potById, levelInfo } from '../lib/catalog.js';
 import { computeStats, formatClock, spokenTimeLeft, formatMinutes } from '../lib/stats.js';
 import { coinSVG, esc, burst } from '../lib/ui.js';
-import { squishySVG, squishyById } from '../lib/squishies.js';
+import { petName, squishySVG } from '../lib/squishies.js';
 import { SOUNDS, soundById, soundIcon } from '../lib/sounds.js';
 import { listTracks } from '../lib/tracks.js';
 import { FARM_LEVEL, isRipe } from '../lib/farm.js';
@@ -83,13 +83,13 @@ function renderTray() {
   trayKey = key;
   const items = [
     `<div class="seed" style="--tint:#efe6ff">
-      <input type="radio" name="seed" id="seed-surprise" value="surprise" ${choice.seed === 'surprise' ? 'checked' : ''}>
+      <input type="radio" name="seed" id="seed-surprise" value="surprise" ${choice.picked && choice.seed === 'surprise' ? 'checked' : ''}>
       <label for="seed-surprise"><span class="surprise-q" aria-hidden="true">?</span>Surprise</label>
     </div>`,
     ...[...SEEDS].sort((a, b) => unlocked.seeds.includes(b.id) - unlocked.seeds.includes(a.id)).map((s) => { // yours first
       const owned = unlocked.seeds.includes(s.id);
       return `<div class="seed ${owned ? '' : 'locked'}" style="--tint:${s.tint}">
-        <input type="radio" name="seed" id="seed-${s.id}" value="${s.id}" ${choice.seed === s.id ? 'checked' : ''}
+        <input type="radio" name="seed" id="seed-${s.id}" value="${s.id}" ${choice.picked && choice.seed === s.id ? 'checked' : ''}
           aria-label="${esc(s.name)}${owned ? '' : `, locked, costs ${s.price} coins`}">
         <label for="seed-${s.id}">
           ${plantSVG({ species: s.id, seed: 5, pot: choice.pot, growth: 1, state: 'grown' })}
@@ -114,14 +114,15 @@ $('seed-tray').addEventListener('change', async (e) => {
   const id = e.target.value;
   if (id === 'surprise' || state.unlocked.seeds.includes(id)) {
     pendingBuy = null;
-    state.choice = { ...state.choice, seed: id };
+    state.choice = { ...state.choice, seed: id, picked: true };
     render();
-    await saveChoice({ seed: id });
+    await saveChoice({ seed: id, picked: true });
     return;
   }
-  // A locked seed: offer to buy it, and keep the current choice selected.
+  // A locked seed: offer to buy it, and keep the current choice selected, if there is one.
   pendingBuy = id;
-  $(`seed-${state.choice.seed}`).checked = true;
+  e.target.checked = false;
+  if (state.choice.picked) $(`seed-${state.choice.seed}`).checked = true;
   render();
   if ($('buy-yes').hidden) $('buy-no').focus();
   else $('buy-yes').focus();
@@ -149,8 +150,10 @@ $('buy-yes').addEventListener('click', async () => {
 $('buy-no').addEventListener('click', () => {
   pendingBuy = null;
   render();
-  $(`seed-${state.choice.seed}`)?.focus();
+  focusTray();
 });
+
+const focusTray = () => ($('seed-tray').querySelector('input:checked') || $('seed-tray').querySelector('input')).focus();
 
 $('change-pot').addEventListener('click', () => openPage('garden.html#shop'));
 
@@ -217,30 +220,41 @@ function renderIdle(changed) {
   renderBuy();
   $('idle-title').textContent = sky === 'night' ? 'What will you grow tonight?' : 'What will you grow?';
   const { choice } = state;
+  const { picked } = choice;
   const surprise = choice.seed === 'surprise';
   const seedName = surprise ? 'mystery seed' : speciesName(choice.seed).toLowerCase();
   const potName = potById(choice.pot).name.toLowerCase();
   $('pot-name').textContent = `In ${a(potName)} ${potName} pot ·`;
-  $('start').textContent = `Plant ${a(seedName)} ${seedName} · ${focus} min`;
+  $('start').textContent = picked ? `Plant ${a(seedName)} ${seedName} · ${focus} min` : 'Pick a flower to plant';
+  $('start').setAttribute('aria-disabled', String(!picked));
   const n = state.settings.blocklist.length;
   $('block-hint').innerHTML = `${n ? `${n} distracting site${n === 1 ? '' : 's'} nap while you focus` : 'No sites are blocked yet'} · <button type="button" class="link" id="edit-sites">Edit</button>`;
   $('edit-sites').addEventListener('click', () => openPage('garden.html#settings'));
 
   $('stage').dataset.kind = 'idle';
   $('ring-fill').style.strokeDasharray = '0 100';
-  setPlant(`idle-${choice.seed}-${choice.pot}`, {
-    species: surprise ? 'none' : choice.seed,
+  setPlant(`idle-${picked && choice.seed}-${choice.pot}`, {
+    species: surprise || !picked ? 'none' : choice.seed,
     seed: 7,
     pot: choice.pot,
     growth: 0.04,
     state: 'idle',
-    label: surprise ? `An empty ${potName} pot, waiting for a mystery seed` : `A sleepy ${seedName} seed in its pot, waiting to grow`,
+    label: !picked ? `An empty ${potName} pot, waiting for you to pick a flower` : surprise ? `An empty ${potName} pot, waiting for a mystery seed` : `A sleepy ${seedName} seed in its pot, waiting to grow`,
   });
 }
 
 $('start').addEventListener('click', async () => {
+  const { seed, pot, picked } = state.choice;
+  if (!picked) { // the seeds wave: pick one of us first!
+    const tray = $('seed-tray');
+    tray.classList.remove('wave');
+    void tray.offsetWidth;
+    tray.classList.add('wave');
+    focusTray();
+    return;
+  }
   pendingBuy = null;
-  await act({ type: 'start', kind: 'focus', minutes: durations().focus });
+  await act({ type: 'start', kind: 'focus', minutes: durations().focus, seed, pot });
 });
 
 // ---------- running ----------
@@ -320,7 +334,6 @@ let resultActions = { primary: null, secondary: null };
 function renderResult(changed) {
   const { lastResult, history } = state;
   const item = history.find((h) => h.id === lastResult.id);
-  const { focus } = durations();
   $('stage').dataset.kind = 'idle';
   $('ring-fill').style.strokeDasharray = '0 100';
 
@@ -333,7 +346,7 @@ function renderResult(changed) {
     text = `${formatMinutes(item.minutes)} of focus. It's been planted in your garden.`;
     if (lastResult.earned) rewards += `<span class="reward pop-in">${coinSVG}+${lastResult.earned} coins</span>`;
     if (rare) rewards += `<span class="reward rare ${item.variant} pop-in">${rare.name} plant · ×${rare.mult} coins</span>`;
-    if (lastResult.lucky) rewards += `<span class="reward pet pop-in">${esc(squishyById('frog').name)} doubled your coins!</span>`;
+    if (lastResult.lucky) rewards += `<span class="reward pet pop-in">${esc(petName(state.pets, 'frog'))} doubled your coins!</span>`;
     if (lastResult.newSticker) rewards += `<span class="reward sticker pop-in">New sticker: ${esc(speciesName(item.species))}</span>`;
     if (lastResult.levelUp) rewards += `<span class="reward level pop-in">Level up: ${esc(lastResult.levelUp)}</span>`;
     if (lastResult.newArea) rewards += `<span class="reward level pop-in">New part of your garden: ${esc(lastResult.newArea)}</span>`;
@@ -344,7 +357,7 @@ function renderResult(changed) {
     if (lastResult.farm?.made) rewards += '<span class="reward level pop-in">Your animals made goodies</span>';
     if (lastResult.farm?.honey) rewards += `<span class="reward level pop-in">+${lastResult.farm.honey} honey from your bees</span>`;
     for (const up of lastResult.petUps || []) {
-      rewards += `<span class="reward pet pop-in">${esc(squishyById(up.id)?.name || up.id)} reached Lv ${up.level}</span>`;
+      rewards += `<span class="reward pet pop-in">${esc(petName(state.pets, up.id))} reached Lv ${up.level}</span>`;
     }
     primary = { label: `Take a ${lastResult.nextBreak}-min ${lastResult.long ? 'long ' : ''}break`, run: () => act({ type: 'start', kind: 'break', minutes: lastResult.nextBreak }) };
     secondary = { label: 'Skip the break', run: () => act({ type: 'dismissResult' }) };
@@ -359,15 +372,13 @@ function renderResult(changed) {
     text = item.focusedMinutes
       ? `You still focused for ${formatMinutes(item.focusedMinutes)}. Every gardener loses a few. Try again?`
       : `That's okay, every gardener loses a few. Try again?`;
-    primary = { label: `Plant a new seed · ${focus} min`, run: () => act({ type: 'start', kind: 'focus', minutes: focus }) };
-    secondary = { label: 'Done for now', run: () => act({ type: 'dismissResult' }) };
+    primary = { label: 'Choose a new flower', run: () => act({ type: 'dismissResult' }) };
     const growth = Math.min(1, (item.endedAt - item.startedAt) / (item.minutes * 60000));
     setPlant(`res-${item.id}`, { species: item.species, seed: item.seed, pot: item.pot, growth: Math.max(0.6, growth), state: 'wilted', label: `A sad, wilted ${name}` });
   } else {
     title = 'Break is over';
-    text = 'Ready to plant another seed?';
-    primary = { label: `Plant & focus · ${focus} min`, run: () => act({ type: 'start', kind: 'focus', minutes: focus }) };
-    secondary = { label: 'Not now', run: () => act({ type: 'dismissResult' }) };
+    text = 'Ready to grow another one?';
+    primary = { label: 'Choose your next flower', run: () => act({ type: 'dismissResult' }) };
     setPlant(`brk-${state.choice.pot}`, { species: 'none', seed: 7, pot: state.choice.pot, growth: 0, state: 'idle', label: 'An empty pot, ready for a seed' });
   }
   $('rewards').innerHTML = rewards;
@@ -375,8 +386,9 @@ function renderResult(changed) {
   $('result-title').textContent = title;
   $('result-text').textContent = text;
   $('result-primary').textContent = primary.label;
-  $('result-secondary').textContent = secondary.label;
-  resultActions = { primary: primary.run, secondary: secondary.run };
+  $('result-secondary').textContent = secondary?.label || '';
+  $('result-secondary').hidden = !secondary;
+  resultActions = { primary: primary.run, secondary: secondary?.run };
   if (changed) $('result-title').focus();
 }
 
@@ -520,14 +532,14 @@ function renderBuddy() {
   const ids = state.pets.equipped;
   const id = ids.length ? ids[new Date().getDate() % ids.length] : '';
   const level = id ? petLevel(state.pets.xp[id] || 0).level : 0;
-  const key = `${id}|${level}`;
+  const name = petName(state.pets, id);
+  const key = `${id}|${level}|${name}`;
   if (key === buddyKey) return;
   buddyKey = key;
   const b = $('buddy');
   b.hidden = !id;
   if (!id) return;
-  const pet = squishyById(id);
-  const tip = `${pet.name} (Lv ${level}) is helping: ${PET_BOOSTS[id].name}, ${boostText(id, level)}`;
+  const tip = `${name} (Lv ${level}) is helping: ${PET_BOOSTS[id].name}, ${boostText(id, level)}`;
   b.innerHTML = squishySVG(id);
   b.title = tip;
   b.setAttribute('aria-label', `${tip}. Open pets`);

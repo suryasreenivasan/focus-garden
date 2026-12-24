@@ -1,21 +1,22 @@
-import { loadAll, saveSettings, saveChoice, sendMessage, normalizeDomain, originsFor, LIMITS } from '../lib/store.js';
+import { loadAll, saveSettings, saveChoice, sendMessage, normalizeDomain, originsFor, LIMITS, PRESETS } from '../lib/store.js';
 import { plantSVG, potOnlySVG, speciesName, PLANT_DEFS } from '../lib/plants.js';
 import { SEEDS, POTS, levelInfo, legacyPot } from '../lib/catalog.js';
 import { computeStats, lastDays, dayKey, formatMinutes, formatClock } from '../lib/stats.js';
 import { coinSVG, draw, esc, roomiest } from '../lib/ui.js';
-import { SQUISHIES, squishySVG, squishyById } from '../lib/squishies.js';
+import { SQUISHIES, petName, squishySVG, squishyById } from '../lib/squishies.js';
 import { SOUNDS, soundIcon, MUSIC_SITE_SUGGESTIONS } from '../lib/sounds.js';
 import { listTracks, addTrack, removeTrack } from '../lib/tracks.js';
 import { createAmbience } from '../lib/ambience.js';
-import { FARM_LEVEL, animalById, isGrown } from '../lib/farm.js';
+import { FARM_LEVEL, NAMES, animalById, cleanName, isGrown } from '../lib/farm.js';
 import { animalSVG, itemSVG, dishSVG, hiveSVG, beeSVG } from '../lib/farm-art.js';
-import { initFarm, renderFarm, farmOpen, farmNews, farmShovel, gardenMood } from './farm.js';
+import { initFarm, renderFarm, farmOpen, farmNews, farmShovel, gardenMood, renameAnimal } from './farm.js';
 import { initKitchen, renderKitchen, nextStep, find } from './kitchen.js';
+import { startVisitors, settle, greet, shoo } from './visitors.js';
 import {
   PLOT_SIZE, plotsFor, plotOpensAt, AREA_PLOTS, AREAS, areaOf, areaName, gardenSpots, isDug, PET_SLOT_LEVELS, petLevel, PET_BOOSTS, boostText,
   VARIANTS, skyPhase, skyArc, DEW_PER_DAY, dewLeft,
 } from '../lib/game.js';
-import { areaArt } from '../lib/area-art.js';
+import { areaArt, wildSVG } from '../lib/area-art.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -92,6 +93,8 @@ function render() {
   renderKitchen(state);
   renderPlace();
   renderAction();
+  if (state.session && $('picker').open) $('picker').close(); // you planted from the popup meanwhile
+  else renderPicker();
   renderShop();
   renderPetPanel();
   renderStickers();
@@ -193,11 +196,7 @@ function renderSky() {
   }
   document.querySelector('.scene .dots').innerHTML = d;
   $('decos').innerHTML = areaArt;
-  const fly = (color) => `<svg viewBox="0 0 26 20"><path d="M13 10 C6 0 0 4 3 10 C0 16 7 19 13 10Z M13 10 C20 0 26 4 23 10 C26 16 19 19 13 10Z" fill="${color}" stroke="#5a3f33" stroke-width="1.4"/><ellipse cx="13" cy="10" rx="1.5" ry="5" fill="#5a3f33"/></svg>`;
   let amb = '';
-  [['#ffb3c7', 22, 40, 0], ['#c9b3f2', 64, 34, -5], ['#ffe27a', 40, 50, -9]].forEach(([c, x, y, delay]) => {
-    amb += `<span class="fly" style="left:${x}%;top:${y}%;animation-delay:${delay}s">${fly(c)}</span>`;
-  });
   for (let i = 0; i < 7; i++) amb += `<span class="petal" style="left:${8 + ((i * 41) % 84)}%;animation-delay:${-(i * 2.3)}s;animation-duration:${14 + (i % 3) * 3}s"></span>`;
   for (let i = 0; i < 18; i++) amb += `<span class="firefly" style="left:${(i * 37 + 9) % 95}%;top:${30 + ((i * 23) % 60)}%;animation-delay:${-(i * 0.7)}s"></span>`;
   $('ambient').innerHTML = amb;
@@ -243,30 +242,33 @@ function slotHTML(e) {
     const name = plantName(h);
     const isNew = seenIds && (!seenIds.has(h.id) || Date.now() - (popIns.get(h.id) || 0) < 900);
     const label = digging ? `Dig up your ${name.toLowerCase()}` : name;
-    return `<li class="slot${isNew ? ' new' : ''}${h.variant ? ' rare' : ''}${sure === h.id ? ' sure' : ''}" data-id="${esc(h.id)}">${dewOn.has(h.id) ? dewHTML(h.id) : ''}
-      <span class="plant-tip" aria-hidden="true">${digging ? esc(sure === h.id ? 'Tap again to dig it up' : label) : `${esc(name)} · ${h.minutes} min · ${esc(when(h.endedAt))}`}</span>
+    return `<li class="slot${isNew ? ' new' : ''}${h.variant ? ' rare' : ''}${sure === h.id ? ' sure' : ''}" data-id="${esc(h.id)}" data-spot="${esc(h.id)}">${dewOn.has(h.id) ? dewHTML(h.id) : ''}
+      <span class="plant-tip" aria-hidden="true">${digging ? esc(sure === h.id ? 'Tap again to dig it up' : label) : `${esc(name)} · ${h.minutes} min · ${esc(when(h.endedAt))}<small>Right-click for a new pot</small>`}</span>
       <button type="button" data-plant="${esc(h.id)}" aria-label="${esc(`${label}, ${h.minutes} minutes, ${when(h.endedAt)}`)}">${plantSVG({ species: h.species, seed: h.seed, pot: h.pot || legacyPot(h.seed), variant: h.variant })}</button>
     </li>`;
   }
   if (e.kind === 'growing') {
-    return `<li class="slot growing" id="growing-slot"><span class="plant-tip" aria-hidden="true">Growing now…</span>
+    return `<li class="slot growing" id="growing-slot" data-spot="growing"><span class="plant-tip" aria-hidden="true">Growing now…</span>
       <button type="button" data-plant="growing" aria-label="Your ${esc(speciesName(state.session.species).toLowerCase())}, growing right now">${growingSVG()}</button></li>`;
   }
   if (e.kind === 'next') {
-    return `<li class="slot next"><span class="next-tag" aria-hidden="true">Next</span>
+    return `<li class="slot next" data-spot="next"><span class="next-tag" aria-hidden="true">${plotWith((x) => x.h) ? 'Next' : 'Plant here'}</span>
       <span class="plant-tip" aria-hidden="true">Your next plant grows here</span>
-      <button type="button" data-plant-here aria-label="Empty spot: your next plant grows here. Press to plant now.">${plantSVG({ species: 'none', seed: 4, pot: state.choice.pot, growth: 0, state: 'idle' })}</button></li>`;
+      <button type="button" data-plant-here aria-label="Empty spot: your next plant grows here. Press to choose a flower.">${plantSVG({ species: 'none', seed: 4, pot: state.choice.pot, growth: 0, state: 'idle' })}</button></li>`;
   }
   return '<li class="slot empty"><span class="mound" aria-hidden="true"></span></li>';
 }
 
+const SPROUT_ICON = '<svg class="sprout" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 27 V15" fill="none" stroke="#3b2a22" stroke-width="5" stroke-linecap="round"/><path d="M16 27 V15" fill="none" stroke="#7ccf74" stroke-width="2" stroke-linecap="round"/><path d="M15.500 16 C6 17 3 11 3.500 5 C11 4 16 8 15.500 16Z M16.500 14 C16 6.500 21 2.500 28.500 4 C29 10.500 25 14.500 16.500 14Z" fill="#8be27c" stroke="#3b2a22" stroke-width="2.200" stroke-linejoin="round"/><path d="M6 27.500 C9 23 23 23 26 27.500Z" fill="#a2714f" stroke="#3b2a22" stroke-width="2.200" stroke-linejoin="round"/></svg>';
+
+/** Where a plot isn't open yet, the garden is still wild. Only the next one to open has a sign. */
+function closedHTML(n, grown, art = n) {
+  const sign = n === openPlots + 1 ? `<div class="soon-sign">${SPROUT_ICON}<span><strong>Plot ${n}</strong>${plural(plotOpensAt(n) - grown, 'more plant')}</span></div>` : '';
+  return `<div class="plot closed" data-closed="${n}">${wildSVG(art)}${sign}</div>`;
+}
+
 function plotHTML(n, grown) {
-  if (n > openPlots) {
-    const next = n === openPlots + 1;
-    return `<div class="plot locked${next ? ' next-up' : ''}" data-plot="${n}">
-      <div class="lock-sign" data-locked="${n}">${LOCK_ICON}<strong>Plot ${n}</strong><span>${next ? plural(plotOpensAt(n) - grown, 'more plant') : `at ${plotOpensAt(n)} plants`}</span></div>
-      <div class="planter"></div></div>`;
-  }
+  if (n > openPlots) return closedHTML(n, grown);
   const list = plotEntries[n - 1];
   const k = list.filter(isPlanted).length;
   return `<div class="plot" data-plot="${n}">
@@ -280,8 +282,17 @@ function renderPlots(stats) {
   $('garden').dataset.area = AREAS[area % AREAS.length].id;
   const first = area * AREA_PLOTS + 1;
   let html = '';
-  for (let row = 2; row >= 0; row--) html += `<div class="plot-row" data-depth="${row}">${plotHTML(first + row * 2, stats.grown)}${plotHTML(first + row * 2 + 1, stats.grown)}</div>`;
+  // A new garden is a single plot, seen from up close. The camera moves back when the second and the third one open.
+  const view = ['one', 'two'][openPlots - 1] || 'all';
+  if (view === 'one') html = `<div class="patches">${closedHTML(3, stats.grown)}${closedHTML(2, stats.grown)}</div>`;
+  for (let row = { one: 0, two: 1, all: 2 }[view]; row >= 0; row--) {
+    html += `<div class="plot-row" data-depth="${row}">${plotHTML(first + row * 2, stats.grown)}${view === 'one' ? '' : plotHTML(first + row * 2 + 1, stats.grown)}</div>`;
+  }
+  const moves = $('garden').dataset.view && $('garden').dataset.view !== view && place === 'garden' && zoomPlot === null && !reducedMotion.matches;
+  const before = moves && new Map([...document.querySelectorAll('#bed .plot[data-plot]')].map((el) => [el.dataset.plot, el.getBoundingClientRect()]));
+  $('garden').dataset.view = view;
   draw($('bed'), html);
+  if (moves) moveCamera(before);
   if (seenIds === null) seenPlants();
   renderAreas();
 
@@ -289,6 +300,17 @@ function renderPlots(stats) {
   const opens = areaOf(next) > lastArea() ? areaName(areaOf(next)) : `plot ${next}`;
   $('meadow-foot').innerHTML = `<strong>${plural(plotEntries.flat().filter((e) => e.h).length, 'plant')}</strong> · ${esc(opens)} opens in ${plotOpensAt(next) - stats.grown} more`;
   $('meadow-foot').title = `Your garden never fills up: a new plot opens every ${PLOT_SIZE} plants, and a whole new part of the garden every ${PLOT_SIZE * AREA_PLOTS}. Don't want a plant? Dig it up with the shovel, and your next one grows there.`;
+}
+
+/** A plot opened and the camera moves back: every plot glides from where it was to where it is now. */
+function moveCamera(before) {
+  const timing = { duration: 1300, easing: 'cubic-bezier(.45, 0, .2, 1)', fill: 'backwards' };
+  for (const el of document.querySelectorAll('#bed .plot')) {
+    const from = before.get(el.dataset.plot);
+    const to = el.getBoundingClientRect();
+    if (from) el.animate([{ transformOrigin: '0 0', transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.width / to.width})` }, { transformOrigin: '0 0', transform: 'none' }], timing);
+    else el.animate([{ opacity: 0, transform: 'translateY(24px) scale(1.3)' }, { opacity: 0, offset: 0.35 }, { opacity: 1, transform: 'none' }], timing);
+  }
 }
 
 /** The sign on the fence: which part of the garden this is, with arrows to walk to the others. */
@@ -321,6 +343,7 @@ function showArea(to) {
   area = to;
   renderPlots(computeStats(state.history));
   if (button?.disabled) $(d > 0 ? 'area-prev' : 'area-next').focus({ preventScroll: true });
+  settle();
   if (zoomPlot !== null || reducedMotion.matches) return;
   $('decos').style.setProperty('--from', `${d * 90}px`);
   $('bed').animate([{ opacity: 0, transform: `translateX(${d * 110}px)` }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.85,.3,1)' });
@@ -352,10 +375,10 @@ function growingSVG() {
 }
 
 $('bed').addEventListener('click', (e) => {
-  const lock = e.target.closest('[data-locked]');
-  if (lock) {
-    const at = plotOpensAt(Number(lock.dataset.locked));
-    toast(`<span>Plot ${lock.dataset.locked} opens when you've grown <strong>${at} plants</strong>. ${at - computeStats(state.history).grown} more to go!</span>`);
+  const n = Number(e.target.closest('[data-closed]')?.dataset.closed);
+  if (n) {
+    const at = plotOpensAt(n);
+    toast(`${SPROUT_ICON}<span>Plot ${n} opens when you've grown <strong>${at} plants</strong>. ${at - computeStats(state.history).grown} more to go!</span>`);
     return;
   }
   const btn = e.target.closest('button');
@@ -366,7 +389,7 @@ $('bed').addEventListener('click', (e) => {
     if (btn.matches('[data-plant-here]')) toast('<span>Nothing to dig up here: your next plant grows on this spot.</span>');
     else digUp(btn.dataset.plant);
   } else if (btn.matches('[data-plant-here]')) {
-    plantNow();
+    openPanel('picker');
   } else {
     // Tapping a plant zooms in on its plot, and the plant says hi.
     zoomTo(Number(btn.closest('.plot').dataset.plot), btn.dataset.plant);
@@ -390,6 +413,7 @@ function setDigging(on) {
   $('garden').classList.toggle('digging', on);
   renderAction();
   renderPlots(computeStats(state.history));
+  settle();
   if (inBar) $(on ? 'dig-done' : 'shovel').focus({ preventScroll: true });
 }
 
@@ -405,9 +429,11 @@ async function digUp(id) {
     sure = id;
     toast(`<span>That's a <strong>${esc(VARIANTS[h.variant].name)}</strong> one! Tap it again if you really want to dig it up.</span>`, `ask rare ${h.variant}`);
     renderPlots(computeStats(state.history));
+    settle();
     return;
   }
   sure = null;
+  shoo(id);
   const plant = spot?.querySelector('.plant');
   const [art, box] = [plant?.outerHTML, plant?.getBoundingClientRect()];
   const at = [...document.querySelectorAll('#bed [data-plant]')].findIndex((b) => b === document.activeElement);
@@ -474,20 +500,21 @@ function cuSlot(e, i) {
     const { h } = e;
     const name = plantName(h);
     const rare = h.variant ? `<em class="cu-rare ${h.variant}">${esc(VARIANTS[h.variant].name)} · ×${VARIANTS[h.variant].mult} coins</em>` : '';
-    return `<li class="cu-slot${h.variant ? ' rare' : ''}" data-id="${esc(h.id)}" style="--i:${i}">${dewOn.has(h.id) ? dewHTML(h.id) : ''}
+    return `<li class="cu-slot${h.variant ? ' rare' : ''}" data-id="${esc(h.id)}" data-spot="${esc(h.id)}" style="--i:${i}">${dewOn.has(h.id) ? dewHTML(h.id) : ''}
       <button type="button" class="cu-plant" aria-label="${esc(`${name}: ${h.minutes} minutes of focus on ${when(h.endedAt)}. Say hi`)}">${plantSVG({ species: h.species, seed: h.seed, pot: h.pot || legacyPot(h.seed), variant: h.variant })}</button>
       <div class="cu-card"><strong>${esc(name)}</strong><span>${h.minutes} min focus · ${esc(when(h.endedAt))}</span>${rare}
+        <button type="button" class="cu-dig cu-pot" data-repot="${esc(h.id)}" title="Change its pot (or right-click the plant)" aria-label="Change the pot of your ${esc(name.toLowerCase())}">${potOnlySVG(h.pot || legacyPot(h.seed))}</button>
         <button type="button" class="cu-dig" data-dig="${esc(h.id)}" title="Dig it up" aria-label="Dig up your ${esc(name.toLowerCase())}">${SHOVEL_ICON}</button></div></li>`;
   }
   if (e.kind === 'growing') {
     const left = Math.max(1, Math.ceil((state.session.endsAt - Date.now()) / 60000));
-    return `<li class="cu-slot growing" data-id="growing" style="--i:${i}">
+    return `<li class="cu-slot growing" data-id="growing" data-spot="growing" style="--i:${i}">
       <button type="button" class="cu-plant" aria-label="Your ${esc(speciesName(state.session.species).toLowerCase())}, growing right now">${growingSVG()}</button>
       <div class="cu-card"><strong>Growing now</strong><span>${plural(left, 'minute')} to go</span></div></li>`;
   }
   if (e.kind === 'next') {
-    return `<li class="cu-slot next" style="--i:${i}">
-      <button type="button" class="cu-plant" data-plant-here aria-label="Empty spot: plant here now">${plantSVG({ species: 'none', seed: 4, pot: state.choice.pot, growth: 0, state: 'idle' })}</button>
+    return `<li class="cu-slot next" data-spot="next" style="--i:${i}">
+      <button type="button" class="cu-plant" data-plant-here aria-label="Empty spot: choose a flower to plant here">${plantSVG({ species: 'none', seed: 4, pot: state.choice.pot, growth: 0, state: 'idle' })}</button>
       <div class="cu-card"><strong>Next spot</strong><span>Your next plant grows here</span></div></li>`;
   }
   return `<li class="cu-slot empty" style="--i:${i}"><span class="mound" aria-hidden="true"></span><div class="cu-card"><strong>Empty</strong><span>Waiting for a plant</span></div></li>`;
@@ -534,6 +561,7 @@ async function zoomTo(n, spotId) {
   renderCloseup();
   $('closeup').hidden = false;
   $('garden').classList.add('zoomed');
+  settle();
   if (location.hash !== `#plot-${zoomPlot}`) history.replaceState(null, '', `#plot-${zoomPlot}`);
   if (first) {
     $('cu-out').focus({ preventScroll: true });
@@ -555,6 +583,7 @@ async function zoomOut() {
   await flyStage(n, true);
   zoomPlot = null;
   $('closeup').hidden = true;
+  settle();
   if (location.hash.startsWith('#plot-')) history.replaceState(null, '', placeURL());
   document.querySelector(`#bed .plot[data-plot="${n}"] .plot-tag`)?.focus({ preventScroll: true });
 }
@@ -573,6 +602,7 @@ function stepPlot(d) {
   showArea(areaOf(zoomPlot));
   slideIn();
   renderCloseup();
+  settle();
   history.replaceState(null, '', `#plot-${zoomPlot}`);
   if (!reducedMotion.matches) $('cu-plants').animate([{ opacity: 0, transform: `translateX(${d * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
 }
@@ -595,14 +625,15 @@ $('cu-out').addEventListener('click', zoomOut);
 $('cu-prev').addEventListener('click', () => stepPlot(-1));
 $('cu-next').addEventListener('click', () => stepPlot(1));
 $('cu-plants').addEventListener('click', (e) => {
-  const dig = e.target.closest('.cu-dig');
-  if (dig) {
-    digUp(dig.dataset.dig);
+  const tool = e.target.closest('.cu-dig');
+  if (tool) {
+    if (tool.dataset.dig) digUp(tool.dataset.dig);
+    else openPotMenu(tool.dataset.repot);
     return;
   }
   const btn = e.target.closest('.cu-plant');
   if (!btn) return;
-  if (btn.matches('[data-plant-here]')) plantNow();
+  if (btn.matches('[data-plant-here]')) openPanel('picker');
   else sayHi(btn.closest('.cu-slot'));
 });
 
@@ -618,6 +649,9 @@ addEventListener('keydown', (e) => {
   if (spot && !e.repeat) {
     e.preventDefault();
     goTo(spot);
+  } else if (place === 'garden' && (e.key === 'p' || e.key === 'P') && !e.repeat) {
+    e.preventDefault();
+    openPanel('picker');
   } else if (place === 'garden' && (e.key === 'z' || e.key === 'Z')) {
     e.preventDefault();
     if (zoomPlot === null) zoomTo(newestPlot());
@@ -643,7 +677,7 @@ let wheelAt = 0;
 addEventListener('wheel', (e) => {
   if (place !== 'garden' || e.ctrlKey || document.querySelector('dialog[open]') || Date.now() - wheelAt < 700) return;
   if (zoomPlot === null && e.deltaY < 0) {
-    const plot = e.target.closest?.('#bed .plot:not(.locked)');
+    const plot = e.target.closest?.('#bed .plot:not(.closed)');
     if (!plot) return;
     wheelAt = Date.now();
     zoomTo(Number(plot.dataset.plot));
@@ -676,6 +710,15 @@ const CHATTER = {
   bonsai: ['Big trees are just impatient.', 'One quiet minute at a time.'],
   startree: ['I saved a star for you.', 'Make a wish! I\'ll hold it.'],
 };
+// What a plant says while somebody is sitting on it.
+const VISITOR_CHATTER = {
+  butterfly: ['Shh… a butterfly picked me!', 'Hee hee, it tickles!', 'Do you think it likes my petals?'],
+  bee: ['Bzz! Somebody loves my nectar.', 'One honey, coming right up!'],
+  ladybug: ['A ladybug! That\'s good luck.', 'Seven spots. I counted twice.'],
+  bird: ['A little bird told me you did great.', 'Tweet! I have a visitor.'],
+  firefly: ['My own little night light!', 'Look, I glow in the dark!'],
+  owl: ['Whooo is sitting on me?', 'The owl says: early bedtime.'],
+};
 const RARE_CHATTER = { golden: 'I feel like a million coins!', rainbow: 'Did you see my colors?!', moonlit: 'I bloomed under the moon.' };
 
 function lineFor(id) {
@@ -688,8 +731,9 @@ function lineFor(id) {
 }
 
 /** A plant wiggles, sends up little hearts and says something. */
-function sayHi(li) {
-  if (!li?.dataset.id) return;
+function sayHi(li, line) {
+  if (!li?.dataset.spot) return;
+  const visitor = !line && greet(li.dataset.id);
   const plant = li.querySelector('.plant');
   plant?.classList.remove('tickled');
   void plant?.offsetWidth;
@@ -698,7 +742,12 @@ function sayHi(li) {
   const say = document.createElement('span');
   say.className = 'say';
   say.setAttribute('role', 'status');
-  say.textContent = lineFor(li.dataset.id);
+  say.textContent = line || (visitor ? pickLine(VISITOR_CHATTER[visitor]) : lineFor(li.dataset.id));
+  const guest = li.querySelector('.visitor')?.getBoundingClientRect();
+  if (guest) { // the bubble goes above whoever sits there
+    const box = li.getBoundingClientRect();
+    say.style.setProperty('--over', `${Math.round(((box.bottom - guest.top) * li.offsetHeight) / box.height) + 10}px`);
+  }
   li.appendChild(say);
   setTimeout(() => say.remove(), 3200);
   ambience.chime();
@@ -718,6 +767,76 @@ function floatHearts(li, n) {
     li.appendChild(heart);
   }
 }
+
+// ---------- right-click a plant to switch its pot ----------
+
+const POT_CHATTER = ['Ooh, fancy!', 'It fits perfectly!', 'I feel brand new!', 'Do I look cute in this?', 'Best pot ever!'];
+/** What stands on a spot, in the close-up or else in the garden: a plant, the one that's growing or the pot for your next one. */
+const spotOf = (id) => (zoomPlot === null ? $('bed') : $('cu-plants')).querySelector(`[data-spot="${CSS.escape(id)}"]`);
+
+function openPotMenu(id) {
+  const li = spotOf(id);
+  const plant = state.history.find((h) => h.id === id);
+  const pot = id === 'next' ? state.choice.pot : id === 'growing' ? state.session?.pot : plant && (plant.pot || legacyPot(plant.seed));
+  if (!li || !pot) return;
+  const menu = $('pot-menu');
+  const name = id === 'next' ? 'your next plant' : `your ${(plant ? plantName(plant) : speciesName(state.session.species)).toLowerCase()}`;
+  const mine = POTS.filter((p) => state.unlocked.pots.includes(p.id));
+  const more = POTS.length - mine.length;
+  const n = mine.length + (more ? 1 : 0);
+  menu.dataset.for = id;
+  menu.style.setProperty('--cols', String(n > 5 ? Math.ceil(n / 2) : n));
+  menu.setAttribute('aria-label', `A pot for ${name}`);
+  menu.innerHTML = `<strong>A pot for ${esc(name)}</strong><div class="pot-row">${mine.map((p) => `<button type="button" class="pick-pot" data-pot="${p.id}" aria-pressed="${p.id === pot}" title="${esc(p.name)}" aria-label="${esc(p.name)} pot">${potOnlySVG(p.id)}</button>`).join('')}
+    ${more ? `<button type="button" class="pick-pot more" data-more-pots title="${more} more in the shop" aria-label="${more} more pots in the shop"><b>+${more}</b></button>` : ''}</div>`;
+  menu.showPopover();
+  // Under the plant if there's room, or else above it.
+  const at = li.querySelector('.plant').getBoundingClientRect();
+  const [w, h] = [menu.offsetWidth, menu.offsetHeight];
+  const x = clamp(at.x + at.width / 2 - w / 2, 10, innerWidth - w - 10);
+  const under = at.bottom + 14 + h < innerHeight - 10;
+  menu.classList.toggle('above', !under);
+  menu.style.left = `${x}px`;
+  menu.style.top = `${under ? at.bottom + 14 : Math.max(10, at.top - h - 14)}px`;
+  menu.style.setProperty('--tip', `${clamp(at.x + at.width / 2 - x, 26, w - 26)}px`);
+  menu.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
+for (const list of [$('bed'), $('cu-plants')]) {
+  list.addEventListener('contextmenu', (e) => {
+    const id = e.target.closest('[data-spot]')?.dataset.spot;
+    if (!id || digging) return;
+    e.preventDefault();
+    openPotMenu(id);
+  });
+}
+
+$('pot-menu').addEventListener('click', async (e) => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  const id = $('pot-menu').dataset.for;
+  const { pot } = button.dataset;
+  $('pot-menu').hidePopover();
+  if (!pot) {
+    openPanel('shop');
+    selectTab($('tab-pots'));
+    return;
+  }
+  if (button.getAttribute('aria-pressed') === 'true') return;
+  if (id === 'next') await saveChoice({ pot });
+  else {
+    const res = await sendMessage({ type: 'repot', id, pot });
+    if (!res?.ok) {
+      toast(`<span>${esc(res?.error || 'That pot did not fit.')}</span>`, 'bad');
+      return;
+    }
+  }
+  ambience.pop();
+  await refresh();
+  const li = spotOf(id);
+  li?.querySelector(zoomPlot === null ? '[data-plant], [data-plant-here]' : '.cu-plant')?.focus({ preventScroll: true });
+  if (id !== 'next') sayHi(li, pickLine(POT_CHATTER));
+});
 
 // ---------- dewdrops: a little bonus between sessions ----------
 
@@ -751,31 +870,23 @@ document.addEventListener('click', async (e) => {
   setTimeout(() => document.querySelectorAll(`.dew[data-dew="${CSS.escape(id)}"]`).forEach((d) => d.remove()), 400);
 }, true);
 
-// ---------- little visitors: birds by day, shooting stars at night, a ladybug ----------
+// ---------- little visitors ----------
 
-const BIRD = '<svg viewBox="0 0 44 30"><path class="wing" d="M20 13 C14 2 6 2 4 8 C10 8 14 11 20 15Z" fill="#9fd3ff" stroke="#3b2a22" stroke-width="2" stroke-linejoin="round"/><ellipse cx="24" cy="17" rx="13" ry="10" fill="#7cc4f5" stroke="#3b2a22" stroke-width="2.2"/><circle cx="31" cy="14" r="1.8" fill="#3b2a22"/><path d="M36.5 15.5 l5 1.6 -5 1.6Z" fill="#ffc94d" stroke="#3b2a22" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="29" cy="20" rx="2.6" ry="1.4" fill="#ff9fb8" opacity="0.8"/><path class="wing" d="M22 16 C18 8 10 8 9 13 C14 14 17 16 22 19Z" fill="#c4e6ff" stroke="#3b2a22" stroke-width="2" stroke-linejoin="round"/></svg>';
-const LADYBUG = '<svg viewBox="0 0 30 22"><circle cx="24" cy="12" r="5" fill="#3b2a22"/><ellipse cx="14" cy="12" rx="11" ry="9" fill="#ff6b5e" stroke="#3b2a22" stroke-width="2"/><path d="M14 3.2 V21" stroke="#3b2a22" stroke-width="1.8"/><circle cx="9" cy="9" r="2" fill="#3b2a22"/><circle cx="18" cy="15" r="2" fill="#3b2a22"/><circle cx="9.5" cy="15.5" r="1.6" fill="#3b2a22"/><circle cx="18.5" cy="8.5" r="1.6" fill="#3b2a22"/></svg>';
+startVisitors({
+  species: (id) => state.history.find((h) => h.id === id)?.species,
+  plants: () => plotEntries.flat().filter((e) => e.h).length,
+  hive: () => farmOpen(state),
+  chirp: () => ambience.chirp(),
+  reduced: reducedMotion,
+});
 
-function spawnVisitor() {
-  if (!state || place === 'kitchen' || reducedMotion.matches || document.hidden) return;
-  const sky = $('garden').dataset.sky;
+function shootingStar() {
+  if (!state || place === 'kitchen' || $('garden').dataset.sky !== 'night' || reducedMotion.matches || document.hidden) return;
   const el = document.createElement('span');
-  const rtl = Math.random() < 0.5;
-  if (sky === 'night') {
-    el.className = 'shooting-star';
-    el.style.left = `${15 + Math.random() * 60}%`;
-    el.style.top = `${4 + Math.random() * 18}%`;
-  } else if (Math.random() < 0.72) {
-    el.className = `bird${rtl ? ' rtl' : ''}`;
-    el.innerHTML = BIRD;
-    el.style.top = `${9 + Math.random() * 20}%`;
-    el.style.animationDuration = `${9 + Math.random() * 5}s`;
-  } else {
-    el.className = `ladybug${rtl ? ' rtl' : ''}`;
-    el.innerHTML = LADYBUG;
-  }
-  el.setAttribute('aria-hidden', 'true');
-  el.addEventListener('animationend', (ev) => { if (ev.target === el) el.remove(); });
+  el.className = 'shooting-star';
+  el.style.left = `${15 + Math.random() * 60}%`;
+  el.style.top = `${4 + Math.random() * 18}%`;
+  el.addEventListener('animationend', () => el.remove());
   $('ambient').appendChild(el);
 }
 
@@ -798,7 +909,7 @@ function petEmote() {
 
 // ---------- the beehive ----------
 
-$('hive').innerHTML = `${hiveSVG}<i>${beeSVG}</i><i>${beeSVG}</i>`;
+$('hive').innerHTML = `${hiveSVG}<i>${beeSVG}</i>`; // the other bees are out visiting your flowers
 $('hive').addEventListener('click', () => {
   const honey = state.farm.pantry.honey || 0;
   squish($('hive'));
@@ -823,7 +934,7 @@ function renderPets() {
     petNodes.delete(id);
   }
   equipped.forEach((id, i) => {
-    const sq = squishyById(id);
+    const name = petName(state.pets, id);
     const lv = petLevel(xp[id] || 0).level;
     let node = petNodes.get(id);
     if (!node) {
@@ -831,6 +942,7 @@ function renderPets() {
       node.type = 'button';
       node.className = 'pet';
       node.dataset.pet = id;
+      node.title = 'Click to pet, right-click to rename';
       node.innerHTML = `<span class="pet-tag" aria-hidden="true"></span><span class="pet-body">${squishySVG(id)}</span>`;
       node.style.left = startSpot();
       $('pet-lane').appendChild(node);
@@ -838,8 +950,8 @@ function renderPets() {
       node._walk = setTimeout(() => wander(node), 800 + i * 900);
     }
     node.style.setProperty('--row', String(i));
-    node.setAttribute('aria-label', `${sq.name}, level ${lv}: ${boostText(id, lv)}. Press to pet it.`);
-    node.querySelector('.pet-tag').innerHTML = `${esc(sq.name)} <b>Lv ${lv}</b>`;
+    node.setAttribute('aria-label', `${name}, level ${lv}: ${boostText(id, lv)}. Press to pet it.`);
+    node.querySelector('.pet-tag').innerHTML = `${esc(name)} <b>Lv ${lv}</b>`;
   });
   // Farm animals you kept as pets live on the lawn too.
   farmPets.forEach((a, i) => {
@@ -850,6 +962,7 @@ function renderPets() {
       node.type = 'button';
       node.className = 'pet farm-pet';
       node.dataset.farmPet = a.id;
+      node.title = 'Click to pet, right-click to rename';
       node.innerHTML = '<span class="pet-tag" aria-hidden="true"></span><span class="pet-body"></span>';
       node.style.left = startSpot();
       $('pet-lane').appendChild(node);
@@ -909,6 +1022,15 @@ $('pet-lane').addEventListener('click', (e) => {
   const farmPet = state.farm.animals.find((a) => a.id === node.dataset.farmPet);
   const id = node.dataset.pet;
   const lv = id ? petLevel(state.pets.xp[id] || 0).level : 0;
+  if (farmPet) {
+    petSays(node, farmPet.name, pickLine(FARM_CHATTER[farmPet.kind]));
+    ambience.call(farmPet.kind, { baby: !isGrown(farmPet), soft: true });
+  } else {
+    petSays(node, PET_BOOSTS[id].name, boostText(id, lv));
+  }
+});
+
+function petSays(node, title, text) {
   let bubble = node.querySelector('.bubble');
   if (!bubble) {
     bubble = document.createElement('span');
@@ -916,22 +1038,26 @@ $('pet-lane').addEventListener('click', (e) => {
     bubble.setAttribute('aria-hidden', 'true');
     node.appendChild(bubble);
   }
-  bubble.innerHTML = farmPet
-    ? `<strong>${esc(farmPet.name)}</strong>${esc(pickLine(FARM_CHATTER[farmPet.kind]))}`
-    : `<strong>${esc(PET_BOOSTS[id].name)}</strong>${esc(boostText(id, lv))}`;
-  if (farmPet) ambience.call(farmPet.kind, { baby: !isGrown(farmPet), soft: true });
+  bubble.innerHTML = `<strong>${esc(title)}</strong>${esc(text)}`;
+  // Near the edge the bubble moves over, so the buttons there don't cover it.
+  const at = node.getBoundingClientRect();
+  const mid = at.x + at.width / 2;
+  const room = bubble.offsetWidth / 2 + 10;
+  bubble.style.setProperty('--over', `${Math.round(clamp(mid, room + 100, innerWidth - room - 100) - mid)}px`);
   bubble.classList.remove('show');
   void bubble.offsetWidth;
   bubble.classList.add('show');
   clearTimeout(bubble._hide);
   bubble._hide = setTimeout(() => bubble.classList.remove('show'), 3400);
-});
+}
 
 // ---------- plant button and timer ----------
 
 function renderAction() {
   const s = state.session;
-  $('plant-now').hidden = $('change-seed').hidden = !!s || digging;
+  const { seed, pot, picked } = state.choice;
+  $('plant-now').hidden = !!s || digging;
+  $('change-seed').hidden = !!s || digging || !picked;
   $('timer-chip').hidden = !s || digging;
   $('shovel').hidden = digging;
   $('dig-bar').hidden = !digging;
@@ -939,11 +1065,17 @@ function renderAction() {
     tickTimer();
     return;
   }
-  const seed = state.choice.seed;
-  const label = seed === 'surprise' ? 'Plant a surprise' : `Plant a ${speciesName(seed).toLowerCase()}`;
-  $('plant-now').innerHTML = `<span class="seed-icon" aria-hidden="true">${plantSVG({ species: seed === 'surprise' ? 'daisy' : seed, seed: 9, pot: state.choice.pot })}</span>
-    <span>${esc(label)} · ${state.settings.focusMinutes} min</span>`;
+  $('plant-now').innerHTML = picked
+    ? `<span class="seed-icon" aria-hidden="true">${seedArt(seed, pot)}</span><span>Plant ${esc(aSeed(seed))} · ${state.settings.focusMinutes} min</span>`
+    : `<span class="seed-icon ask" aria-hidden="true">${SPROUT_ICON}</span><span>Choose your ${plotWith((e) => e.h) ? 'next' : 'first'} flower</span>`;
 }
+
+const seedArt = (seed, pot) => (seed === 'surprise' ? '<b class="surprise-q">?</b>' : plantSVG({ species: seed, seed: 9, pot }));
+/** "a tulip", "an orchid", "a surprise" */
+const aSeed = (seed) => {
+  const name = seed === 'surprise' ? 'surprise' : speciesName(seed).toLowerCase();
+  return `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`;
+};
 
 function tickTimer() {
   const s = state?.session;
@@ -958,17 +1090,74 @@ function tickTimer() {
   $('timer-clock').textContent = formatClock(left);
 }
 
-async function plantNow() {
-  const res = await sendMessage({ type: 'start', kind: 'focus', minutes: state.settings.focusMinutes });
+async function plant({ seed, pot }) {
+  const res = await sendMessage({ type: 'start', kind: 'focus', minutes: state.settings.focusMinutes, seed, pot });
   if (!res?.ok) toast(`<span>${esc(res?.error || 'Could not start a session.')}</span>`, 'bad');
+  return res?.ok;
 }
-$('plant-now').addEventListener('click', plantNow);
+$('plant-now').addEventListener('click', () => (state.choice.picked ? plant(state.choice) : openPanel('picker')));
+
+// ---------- choosing your next flower ----------
+
+function renderPicker() {
+  const { unlocked, choice } = state;
+  const mine = SEEDS.filter((s) => unlocked.seeds.includes(s.id));
+  const more = SEEDS.length - mine.length;
+  const now = new FormData($('picker-form')); // what's picked in the open dialog stays picked
+  const seed = now.get('seed') || (choice.picked ? choice.seed : null);
+  const pot = now.get('pot') || choice.pot;
+  const { focusMinutes } = state.settings;
+  const last = state.history.length && !choice.picked ? choice.seed : '';
+  const card = (id, name, tint, art) => `<label class="pick" style="--tint:${tint}" title="Double-click to plant it right away"><input type="radio" name="seed" value="${id}">${id === last ? '<em>Last time</em>' : ''}${art}<strong>${esc(name)}</strong></label>`;
+  draw($('pick-seeds'), mine.map((s) => card(s.id, s.name, s.tint, plantSVG({ species: s.id, seed: 9, pot }))).join('')
+    + card('surprise', 'Surprise me', '#efe6ff', '<b class="surprise-q" aria-hidden="true">?</b>')
+    + (more ? `<button type="button" class="pick more" data-open="shop"><svg class="pick-shop" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${document.querySelector('.menu-btn[data-open="shop"] svg').innerHTML}</svg><strong>${more} more in the shop</strong></button>` : ''));
+  draw($('pick-pots'), POTS.filter((p) => unlocked.pots.includes(p.id)).map((p) => `<label class="pick-pot" title="${esc(p.name)}"><input type="radio" name="pot" value="${p.id}" aria-label="${esc(p.name)} pot">${potOnlySVG(p.id)}</label>`).join(''));
+  const times = PRESETS.map((p) => p.focus);
+  draw($('pick-times'), [...new Set([...times, focusMinutes])].sort((a, b) => a - b).map((n) => `<label class="pick-time"><input type="radio" name="minutes" value="${n}"><b>${n}</b> min</label>`).join(''));
+  for (const [name, value] of [['seed', seed], ['pot', pot], ['minutes', focusMinutes]]) {
+    const input = $('picker-form').querySelector(`input[name="${name}"][value="${value}"]`);
+    if (input) input.checked = true;
+  }
+  $('picker-title').textContent = state.history.length ? 'What will you grow next?' : 'What will you grow first?';
+  $('pick-plant').disabled = !seed;
+  $('pick-plant').innerHTML = seed ? `<span>Plant ${aSeed(seed)}</span><small>${plural(focusMinutes, 'minute')} of focus</small>` : 'Pick a flower';
+}
+
+$('picker-form').addEventListener('change', async (e) => {
+  if (e.target.name === 'minutes') {
+    const minutes = Number(e.target.value);
+    const preset = PRESETS.find((p) => p.focus === minutes);
+    const patch = { focusMinutes: minutes, ...(preset ? { breakMinutes: preset.break } : {}) };
+    Object.assign(state.settings, patch);
+    renderPicker();
+    await saveSettings(patch);
+    return;
+  }
+  renderPicker();
+  if (e.target.name === 'seed') {
+    squish(e.target.parentElement);
+    ambience.pop();
+  }
+});
+$('picker-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const picked = Object.fromEntries(new FormData(e.target));
+  if (picked.seed && await plant(picked)) $('picker').close();
+});
+$('pick-seeds').addEventListener('dblclick', (e) => {
+  if (e.target.closest('label.pick')) $('picker-form').requestSubmit();
+});
+$('picker').addEventListener('close', () => { // ask afresh next time
+  $('picker-form').reset();
+  renderPicker();
+});
 
 // ---------- panels ----------
 
 // Some panels are things you open in the farm or the kitchen, so opening one takes you there first.
 const PANEL_PLACE = { adopt: 'farm', cookbook: 'kitchen', fridge: 'kitchen', 'pantry-panel': 'kitchen' };
-const PANELS = [...Object.keys(PANEL_PLACE), 'shop', 'pets', 'stickers', 'journal', 'music', 'settings', 'welcome'];
+const PANELS = [...Object.keys(PANEL_PLACE), 'picker', 'shop', 'pets', 'stickers', 'journal', 'music', 'settings', 'welcome'];
 
 function openPanel(id, scrollTo) {
   const dialog = $(id);
@@ -977,7 +1166,15 @@ function openPanel(id, scrollTo) {
   document.querySelectorAll('dialog[open]').forEach((d) => d !== dialog && d.close());
   setDigging(false);
   if (id === 'welcome' && !dialog.open) showTourPage(0);
+  if (id === 'picker') {
+    if (state.session) return;
+    renderPicker();
+  }
   if (!dialog.open) dialog.showModal();
+  if (id === 'picker') { // arrow keys and Enter work right away
+    const find = (sel) => $('pick-seeds').querySelector(sel);
+    (find('input:checked') || find('.pick:has(em) input') || find('input')).focus();
+  }
   if (location.hash !== `#${scrollTo || id}`) history.replaceState(null, '', `#${scrollTo || id}`);
   if (scrollTo) $(scrollTo)?.scrollIntoView({ block: 'start' });
 }
@@ -1084,6 +1281,7 @@ function renderPlace() {
     draw($('next-step'), `${next.icon}<span>${esc(next.text)}</span><b aria-hidden="true">→</b>`);
     $('next-step').onclick = () => (next.find ? find(next.find) : goTo(next.go));
   }
+  settle(); // the animals too
 }
 
 /** Next to the timer on the farm and in the kitchen: what you can do now, and when to come back. */
@@ -1115,9 +1313,11 @@ document.addEventListener('click', (e) => {
 $('open-settings').addEventListener('click', () => openPanel('settings'));
 
 document.querySelectorAll('dialog').forEach((dialog) => {
-  // A click on the dimmed backdrop lands on the dialog itself: close it.
+  // A click on the dimmed backdrop lands on the dialog itself: close it. Not when you were only selecting text.
+  let from;
+  dialog.addEventListener('pointerdown', (e) => { from = e.target; });
   dialog.addEventListener('click', (e) => {
-    if (e.target === dialog) dialog.close();
+    if (e.target === dialog && from === dialog) dialog.close();
   });
   dialog.addEventListener('close', () => {
     const hash = location.hash.slice(1);
@@ -1194,18 +1394,18 @@ $('welcome').addEventListener('close', () => chrome.storage.local.set({ welcomeD
 
 // ---------- toasts ----------
 
-function toast(html, tone = 'good', { button, action } = {}) {
-  // Saying it again starts it over instead of stacking up, and only the newest one has a button.
-  [...$('toasts').children].filter((t) => t.said === html || (button && t.querySelector('button'))).forEach((t) => t.remove());
+function toast(html, tone = 'good', { button, action, about = html } = {}) {
+  // Saying it again (or something else about the same thing) starts it over instead of stacking up, and only the newest one has a button.
+  [...$('toasts').children].filter((t) => t.about === about || (button && t.querySelector('button'))).forEach((t) => t.remove());
   const el = document.createElement('div');
-  el.said = html;
+  el.about = about;
   el.className = `toast ${tone}`;
   el.innerHTML = html;
   if (button) {
     el.insertAdjacentHTML('beforeend', `<button type="button" class="btn btn-secondary">${button}</button>`);
     el.lastChild.addEventListener('click', () => { el.remove(); action(); });
   }
-  const stay = button ? 9000 : 3600 + 900 * $('toasts').children.length; // several at once take longer to read
+  const stay = button ? 9000 : Math.max(3600, 280 * el.textContent.split(' ').length) + 900 * $('toasts').children.length; // long ones, and several at once, take longer to read
   $('toasts').appendChild(el);
   setTimeout(() => el.classList.add('out'), stay);
   setTimeout(() => el.remove(), stay + 500);
@@ -1228,7 +1428,7 @@ function celebrate() {
     else if (r.newPlot) toast(`<span><strong>Plot ${r.newPlot} is open!</strong> Room for ${PLOT_SIZE} more plants.</span>`, 'level');
     if (r.farmOpened) toast(`${itemSVG('carrot')}<span><strong>The farm and kitchen are open!</strong> Follow the signs on the right: your first chick is free.</span>`, 'level');
     farmNews(r.farm);
-    for (const u of r.petUps || []) toast(`<span>${esc(squishyById(u.id)?.name || 'Your pet')} reached <strong>level ${u.level}</strong>!</span>`, 'pink');
+    for (const u of r.petUps || []) toast(`<span>${esc(petName(state.pets, u.id))} reached <strong>level ${u.level}</strong>!</span>`, 'pink');
   } else if (r.status === 'wilted') {
     const crops = state.farm.patch.some(Boolean) ? ' Your crops are fine and will grow next time.' : '';
     toast(`<span>Your plant wilted. Plant another whenever you are ready.${crops}</span>`, 'sad');
@@ -1247,7 +1447,7 @@ function renderShop() {
   const { unlocked, choice, coins } = state;
   $('shop-seeds').innerHTML = SEEDS.map((s) => {
     const owned = unlocked.seeds.includes(s.id);
-    const selected = choice.seed === s.id;
+    const selected = choice.picked && choice.seed === s.id;
     let action;
     if (selected) action = `<button type="button" class="btn btn-secondary" disabled>Planting next</button>`;
     else if (owned) action = `<button type="button" class="btn btn-secondary" data-pick-seed="${s.id}">Plant next</button>`;
@@ -1281,7 +1481,12 @@ $('shop').addEventListener('click', async (e) => {
   if (!b) return;
   const { pickSeed, pickPot, buySeed, buyPot } = b.dataset;
   if (pickSeed) {
-    await saveChoice({ seed: pickSeed });
+    await saveChoice({ seed: pickSeed, picked: true });
+    if (!state.session) { // back to the chooser with it
+      await refresh();
+      openPanel('picker');
+      return;
+    }
     shopMessage(`Next session will plant a ${speciesName(pickSeed).toLowerCase()}.`);
   } else if (pickPot) {
     await saveChoice({ pot: pickPot });
@@ -1332,12 +1537,13 @@ function renderPetPanel() {
     const id = pets.equipped[i];
     if (!id) return `<li class="pet-slot empty"><span class="plus" aria-hidden="true">+</span><span>${pets.owned.length > pets.equipped.length ? 'Free slot: equip a pet' : 'Free slot: adopt a pet'}</span></li>`;
     const lv = petLevel(pets.xp[id] || 0).level;
-    return `<li class="pet-slot filled">${squishySVG(id)}<span><strong>${esc(squishyById(id).name)}</strong> Lv ${lv}<small>${esc(boostText(id, lv))}</small></span></li>`;
+    return `<li class="pet-slot filled">${squishySVG(id)}<span><strong>${esc(petName(pets, id))}</strong> Lv ${lv}<small>${esc(boostText(id, lv))}</small></span></li>`;
   }).join('');
 
   $('pet-list').innerHTML = SQUISHIES.map((q) => {
     const owned = pets.owned.includes(q.id);
     const equipped = pets.equipped.includes(q.id);
+    const name = petName(pets, q.id);
     const xp = pets.xp[q.id] || 0;
     const info = petLevel(xp);
     let action;
@@ -1350,8 +1556,8 @@ function renderPetPanel() {
       : `<p class="pet-blurb">${esc(q.blurb)}</p>`;
     return `<li><div class="item pet-card ${owned ? 'owned' : 'not-owned'} ${equipped ? 'selected' : ''}">
       ${owned ? `<span class="lv-chip">Lv ${info.level}</span>` : ''}${equipped ? '<span class="eq-chip">Helping</span>' : ''}
-      ${squishySVG(q.id, q.name)}
-      <h4>${esc(q.name)}</h4>
+      ${squishySVG(q.id, name)}
+      <h4>${esc(name)}${owned ? ` <button type="button" class="rename" data-rename="${q.id}" title="Rename" aria-label="Rename ${esc(name)}">${PENCIL_ICON}</button>` : ''}</h4>
       <p class="boost"><strong>${esc(PET_BOOSTS[q.id].name)}</strong>${esc(boostText(q.id, owned ? info.level : 1))}</p>
       ${xpBar}${action}</div></li>`;
   }).join('');
@@ -1365,21 +1571,100 @@ function petMessage(text, bad = false) {
 $('pets').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  const { adopt, equip, unequip } = b.dataset;
-  const id = adopt || equip || unequip;
+  const { adopt, equip, unequip, rename } = b.dataset;
+  const id = adopt || equip || unequip || rename;
   if (!id) return;
-  const name = squishyById(id).name;
+  const name = petName(state.pets, id);
   if (adopt) {
     const res = await sendMessage({ type: 'buy', kind: 'pet', id });
     if (!res?.ok) return petMessage(res?.error || 'Could not adopt that pet.', true);
-    petMessage(res.result.equipped ? `${name} moved into your garden and is helping already!` : `${name} moved in! Equip it when a slot is free.`);
-    toast(`<span><strong>${esc(name)}</strong> joined your garden!</span>`, 'pink');
+    const { equipped } = res.result;
+    const called = await askName({ kind: id, art: squishySVG(id), name, save: (to) => savePetName(id, to) });
+    petMessage(equipped ? `${called} moved into your garden and is helping already!` : `${called} moved in! Equip it when a slot is free.`);
+    toast(`${squishySVG(id)}<span><strong>${esc(called)}</strong> joined your garden!</span>`, 'pink');
+    if (!equipped) return;
+    $('pets').close(); // go and meet it
+    await refresh();
+    const node = petNodes.get(id);
+    clearTimeout(node._walk);
+    node.classList.remove('walking');
+    node.style.transitionDuration = '0ms';
+    node.style.left = `${roomiest([50, 38, 62], petSpots(node))}%`;
+    node._walk = setTimeout(() => wander(node), 4200);
+    petSays(node, `Hi, I'm ${called}!`, called === name ? 'So this is my new home!' : 'Thanks for the lovely name.');
+    floatHearts(node, 4);
+  } else if (rename) {
+    const called = await renamePet(id);
+    if (called) petMessage(`Hello, ${called}!`);
+    $('pet-list').querySelector(`[data-rename="${id}"]`)?.focus({ preventScroll: true });
   } else {
     const res = await sendMessage({ type: 'equip', id, on: !!equip });
     if (!res?.ok) return petMessage(res?.error || 'Could not change that.', true);
     petMessage(equip ? `${name} is helping now.` : `${name} is taking a nap.`);
   }
 });
+
+// ---------- naming somebody ----------
+
+const PENCIL_ICON = '<svg class="pencil" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20 5.500 14.500 15.500 4.500a2 2 0 0 1 2.800 0l1.200 1.200a2 2 0 0 1 0 2.800L9.500 18.500Z" fill="#ffd66b" stroke="#3b2a22" stroke-width="2.200" stroke-linejoin="round"/><path d="M13.500 6.500 17.500 10.500" stroke="#3b2a22" stroke-width="2.200"/></svg>';
+
+const savePetName = async (id, name) => (await sendMessage({ type: 'renamePet', id, name }))?.ok;
+
+/** Call a pet something else. Gives back its new name, or nothing if you kept the old one. */
+async function renamePet(id) {
+  const name = petName(state.pets, id);
+  const called = await askName({ kind: id, art: squishySVG(id), name, save: (to) => savePetName(id, to), again: true });
+  await refresh();
+  return called === name ? '' : called;
+}
+
+// Right-click a pet on the lawn to rename it.
+$('pet-lane').addEventListener('contextmenu', async (e) => {
+  const node = e.target.closest('.pet');
+  if (!node) return;
+  e.preventDefault();
+  const called = node.dataset.pet ? await renamePet(node.dataset.pet) : await renameAnimal(node.dataset.farmPet);
+  if (!called) return;
+  petSays(node, `I'm ${called}!`, 'Ooh, I like it.');
+  floatHearts(node, 4);
+});
+
+/**
+ * The popup that asks what somebody should be called: right after you adopt them, or `again` later on.
+ * Leave the box empty (or close the popup) to keep `name`. Gives back the name they ended up with.
+ */
+function askName({ kind, art, name, save, again = false }) {
+  const [dialog, input] = [$('name-pet'), $('name-input')];
+  $('name-title').textContent = again ? 'A new name' : 'A new friend!';
+  $('name-label').textContent = `What will you call your ${kind.toLowerCase()}?`;
+  $('name-pic').innerHTML = art;
+  input.value = again ? name : '';
+  input.placeholder = name;
+  const typed = () => cleanName(input.value) || name;
+  const button = () => { $('name-save').textContent = typed() !== name ? `Hi, ${typed()}!` : `Keep “${name}”`; };
+  button();
+  input.oninput = () => {
+    button();
+    squish($('name-pic'));
+  };
+  $('name-idea').onclick = () => {
+    const taken = [...state.farm.animals.map((a) => a.name), ...Object.values(state.pets.names), name, input.value];
+    input.value = pickLine(NAMES.filter((n) => !taken.includes(n)));
+    input.oninput();
+    ambience.pop();
+  };
+  let called = name;
+  $('name-form').onsubmit = async (e) => {
+    e.preventDefault();
+    if (typed() !== name && !await save(typed())) return;
+    called = typed();
+    dialog.close();
+  };
+  dialog.showModal();
+  input.select();
+  ambience.chime();
+  return new Promise((done) => dialog.addEventListener('close', () => done(called), { once: true }));
+}
 
 // ---------- stickers ----------
 
@@ -1831,7 +2116,7 @@ addEventListener('keydown', (e) => {
   toggleSound();
 });
 
-const hooks = { toast, sounds: ambience, openPanel, goTo, place: () => place, hearts: floatHearts, popOut, shovel: SHOVEL_ICON };
+const hooks = { toast, sounds: ambience, openPanel, askName, goTo, place: () => place, hearts: floatHearts, popOut, shovel: SHOVEL_ICON, pencil: PENCIL_ICON };
 initFarm(hooks);
 initKitchen(hooks);
 
@@ -1879,8 +2164,8 @@ setInterval(() => {
 
 setTimeout(spawnDew, 4000);
 setInterval(() => Math.random() < 0.5 && spawnDew(), 25_000);
-setInterval(() => Math.random() < 0.5 && spawnVisitor(), 9_000);
-setTimeout(spawnVisitor, 2500);
+setInterval(() => Math.random() < 0.5 && shootingStar(), 9_000);
+setTimeout(shootingStar, 2500);
 setInterval(petEmote, 6_500);
 // A happy garden shows it: plants send up little hearts, more often the happier they are.
 setInterval(() => {

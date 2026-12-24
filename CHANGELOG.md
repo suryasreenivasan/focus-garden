@@ -2,6 +2,30 @@
 
 Every version of Focus Garden, newest first.
 
+## 1.7.0 (2026-12-23)
+
+Animals that sit on your flowers, a garden that starts small and cozy, and names for everyone (even for dinner).
+
+### New
+- **Butterflies, bees, a ladybug and birds land on your plants.** They fly around, pick a flower, sit there for a while and fly on. Zoom in and they're still sitting there. Tap the plant and they hop. At night there are fireflies, and now and then an owl.
+- **You choose every flower.** Focus Garden used to plant the same one again and again, starting with a daisy. Now the button says **Choose your next flower** and shows all your seeds, your pots and how long you want to focus. The popup asks, too.
+- **Name your pets.** When you adopt one, on the lawn or on the farm, a popup asks what you'll call it. No idea? Roll the dice.
+- **Right-click a plant to switch its pot.** It works for plants that are in bloom, for the one that's growing and for the empty pot. Up close there's also a little pot button, for touch screens and keyboards.
+- **Dishes thank the animal by name.** Cook with meat and the plate says who it's courtesy of. Eat it and you'll hear about that as well.
+- **Babies aren't dinner yet.** Press **Send to the kitchen** for an animal that's still growing, and it tells you to be patient and how much more you'll get.
+
+### Changed
+- **A new garden is one plot, seen from up close.** The camera moves back when your second and third plots open. Where a plot isn't open yet there are bushes and wild flowers now, and no more padlocks.
+- **Renaming is easy:** right-click any pet or farm animal, or click the pencil next to its name.
+- In the flower chooser, a double-click plants right away, the arrow keys and **Enter** work, and **P** opens it. If you go to the shop for a seed, you come back with it already picked.
+- On the farm, **Harvest all** is **Collect all**: it picks the ripe crops and collects eggs, milk and the rest in one go. Then one click plants the same crops again.
+- Growing flowers look like real young plants: two little leaves at the top, then a bud in the color of the flower that slowly opens. (They used to be a bare green stick for a while.)
+- Messages stay a little longer when there's more to read.
+
+### Fixed
+- Birds, bees and the ladybug spun around on their way across the screen. They fly the right way up now, nose first.
+- Selecting text in a panel and letting go outside of it closed the panel.
+
 ## 1.6.0 (2026-12-23)
 
 A garden that never fills up, a shovel, and 12 new plants.

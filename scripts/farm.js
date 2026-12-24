@@ -4,7 +4,7 @@
 
 import {
   CROPS, cropById, cropLook, ANIMALS, animalById, animalPrice, barnFor, tilesFor, MAX_TILES, isGrown, isRipe, INGREDIENTS, happyNow, moodFor,
-  FARM_LEVEL, MEAT_PER_ANIMAL,
+  FARM_LEVEL, MEAT_PER_ANIMAL, plantAgain,
 } from '../lib/farm.js';
 import { itemSVG, cropSVG, animalSVG, heartSVG } from '../lib/farm-art.js';
 import { coinSVG, draw, esc, roomiest } from '../lib/ui.js';
@@ -22,7 +22,7 @@ const isNight = () => $('garden').dataset.sky === 'night';
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 
 let state = null;
-let ui = null; // { toast, sounds, openPanel, goTo, place, hearts, popOut, shovel }
+let ui = null; // { toast, sounds, openPanel, askName, goTo, place, hearts, popOut, shovel, pencil }
 let seed = 'carrot';
 let picked = null; // the animal being looked after in the dock
 let digging = false; // holding the shovel?
@@ -52,12 +52,13 @@ function floatGot(el, got) {
   if (!el || calm.matches) return;
   const box = el.getBoundingClientRect();
   const world = $('garden').getBoundingClientRect();
-  Object.entries(got).forEach(([id, n], i) => {
+  Object.entries(got).forEach(([id, n], i, all) => {
     const node = document.createElement('span');
     node.className = 'got-float';
     node.setAttribute('aria-hidden', 'true');
     node.innerHTML = `${itemSVG(id)}<b>+${n}</b>`;
-    node.style.left = `${box.x - world.x + box.width / 2 + i * 34}px`;
+    node.style.left = `${box.x - world.x + box.width / 2 + (i - (all.length - 1) / 2) * 76}px`;
+    node.style.animationDelay = `${i * 45}ms`;
     node.style.top = `${box.y - world.y + box.height * 0.2}px`;
     node.addEventListener('animationend', () => node.remove());
     $('garden').appendChild(node);
@@ -104,8 +105,9 @@ function renderPatch() {
     return `<li><button type="button" class="tile-btn${p >= 1 ? ' ripe' : ''}${t.rich ? ' rich' : ''}" data-tile="${i}" ${t.rich ? 'title="Planted with compost: one more to harvest"' : ''} aria-label="${esc(p >= 1 ? `Ripe ${c.name.toLowerCase()}. Harvest it` : `${c.name}, ${wait}`)}">${cropSVG(t.crop, p)}
       ${p >= 1 ? '<span class="tile-tag ready">Pick me!</span>' : `<span class="tile-tag">${left} min</span><span class="tile-bar"><i style="width:${Math.round(p * 100)}%"></i></span>`}</button></li>`;
   }).join('') + (tiles < MAX_TILES ? `<li><span class="tile-btn locked">+2 spots at<br>level ${level + 1}</span></li>` : ''));
-  $('harvest-all').disabled = !ripe;
-  $('harvest-all').textContent = ripe ? `Harvest all (${ripe})` : 'Harvest all';
+  const ready = ripe + farm.animals.filter((a) => a.waiting).length;
+  $('harvest-all').disabled = !ready;
+  $('harvest-all').textContent = ready ? `Collect all (${ready})` : 'Collect all';
 }
 
 function renderDock() {
@@ -125,7 +127,7 @@ function renderDock() {
     return `<li><button type="button" class="seed-card" data-seed="${c.id}" aria-pressed="${c.id === seed}" title="${esc(about)}" aria-label="${esc(about)}" ${shut ? 'disabled' : ''}>
       ${itemSVG(c.id)}${shut ? `<small>Lv ${c.level}</small>` : `<span class="seed-price${c.price > coins ? ' poor' : ''}">${c.price ? `${coinSVG}${c.price}` : 'Free'}</span><small>${c.minutes} min</small>`}</button></li>`;
   }).join(''));
-  if (a && document.activeElement?.id !== 'cc-name') draw($('critter-card'), careHTML(a)); // not while you're typing a name
+  if (a) draw($('critter-card'), careHTML(a));
 }
 
 /** What the picked seeds cost, and when they'd be ripe if you planted them now. */
@@ -153,13 +155,13 @@ function careHTML(a) {
   const grown = isGrown(a);
   const p = grown ? a.work / info.every : a.age / info.grow;
   return `<div class="cc-pic">${animalSVG(a.kind, { baby: !grown })}</div>
-    <div class="cc-info"><label class="visually-hidden" for="cc-name">Name</label><input type="text" id="cc-name" maxlength="14" value="${esc(a.name)}" spellcheck="false" title="Click to rename">
+    <div class="cc-info"><button type="button" class="cc-name" data-act="rename" title="Rename" aria-label="Rename ${esc(a.name)}"><span>${esc(a.name)}</span>${ui.pencil}</button>
       <p>${grown ? `Makes ${lower(info.product)}${['egg', 'truffle'].includes(info.product) ? 's' : ''} every ${info.every} focus minutes${a.pet ? ' (25% faster as your pet)' : ''}.` : `A baby! Grows up in ${plural(Math.ceil(info.grow - a.age), 'focus minute')}.`}</p>
       <div class="cc-bar" role="img" aria-label="${Math.round(p * 100)}% ${grown ? `to the next ${lower(info.product)}` : 'grown'}"><i style="width:${Math.round(p * 100)}%"></i></div></div>
     <div class="cc-acts">
       <button type="button" class="btn btn-primary" data-act="collect" ${a.waiting ? '' : 'disabled'}>${itemSVG(info.product)} Collect${a.waiting ? ` ${a.waiting}` : ''}</button>
       <button type="button" class="btn ${a.pet ? 'btn-secondary' : 'btn-pink'}" data-act="pet" title="${a.pet ? '' : 'Pets also visit your garden, work faster and never go to the kitchen'}">${a.pet ? 'Stop being a pet' : 'Keep as a pet'}</button>
-      <button type="button" class="btn btn-secondary" data-act="cook" ${!grown || a.pet ? 'disabled' : ''} title="${a.pet ? 'Pets never go to the kitchen' : grown ? '' : 'Babies never go to the kitchen'}">${itemSVG(info.meat)} Send to the kitchen</button></div>
+      <button type="button" class="btn btn-secondary${!grown || a.pet ? ' off' : ''}" data-act="cook" title="${a.pet ? 'Pets never go to the kitchen' : grown ? '' : 'Not yet!'}">${itemSVG(info.meat)} Send to the kitchen</button></div>
     <button type="button" class="close-btn" data-act="done" aria-label="Back to the seeds"></button>`;
 }
 
@@ -256,7 +258,7 @@ function roam(li, kind) {
 }
 
 /** An animal calls out: its own voice from where it's standing, and a little speech bubble. */
-function speak(a, soft, asleep) {
+function speak(a, soft, asleep, words) {
   const li = critters.get(a.id);
   if (!li) return;
   const baby = !isGrown(a);
@@ -266,9 +268,9 @@ function speak(a, soft, asleep) {
   const bubble = document.createElement('span');
   bubble.className = 'bubble show';
   bubble.setAttribute('aria-hidden', 'true');
-  bubble.textContent = asleep ? 'z z z' : pickOne((baby ? BABY_SOUND : SOUND)[a.kind]);
+  bubble.textContent = words || (asleep ? 'z z z' : pickOne((baby ? BABY_SOUND : SOUND)[a.kind]));
   li.appendChild(bubble);
-  setTimeout(() => bubble.remove(), 1700);
+  setTimeout(() => bubble.remove(), words ? 3000 : 1700);
   li.classList.remove('calling');
   void li.offsetWidth;
   li.classList.toggle('calling', !asleep);
@@ -320,6 +322,47 @@ export function farmShovel(on = !digging) {
   else say('farm-msg', 'Tap a crop to dig it up. Tap the shovel again when you\'re done.');
 }
 
+/** You tried to send a baby or a pet to the kitchen. */
+function notDinner(a) {
+  const info = animalById(a.kind);
+  const wait = plural(Math.ceil(info.grow - a.age), 'focus minute');
+  const meal = `${MEAT_PER_ANIMAL} ${lower(info.meat)}`;
+  const line = pickOne(a.pet ? [
+    `${a.name} is your pet! Pets never go to the kitchen. And yes, it heard that.`,
+    `${a.name} trusted you! Pets never go to the kitchen.`,
+    `Eat ${a.name}? Your own pet? The chef needs to sit down for a minute.`,
+  ] : [
+    `Patience, chef! ${a.name} is barely a nibble. Grown up, that's ${meal}. Only ${wait} to go!`,
+    `${a.name} is still a snack. Wait ${wait} and you'll get a whole meal: ${meal}.`,
+    `That's not dinner, that's a crumb with a face. Be patient, ${a.name} is grown up in ${wait}.`,
+    `The chef took one look at ${a.name} and said "aww". Come back in ${wait}, when there's more of it.`,
+    `${a.name} hasn't had its growth spurt yet! In ${wait} you'll get ${meal} instead of a mouthful.`,
+  ]);
+  speak(a, false, false, pickOne(a.pet ? ['I heard that!', 'I thought we were friends!', 'Excuse me?!'] : ['I\'m a baby!', 'Not yet!', 'Excuse me?!', 'I\'m still tiny!', 'Rude!']));
+  const li = critters.get(a.id);
+  li?.classList.remove('nope');
+  void li?.offsetWidth;
+  li?.classList.add('nope');
+  ui.toast(`${animalSVG(a.kind, { baby: !isGrown(a) })}<span>${esc(line)}</span>`, 'pink', { about: 'not dinner' });
+}
+
+/** Call an animal something else. Gives back its new name, or nothing if you kept the old one. */
+export async function renameAnimal(id) {
+  const a = state.farm.animals.find((x) => x.id === id);
+  if (!a) return '';
+  const baby = !isGrown(a);
+  const info = animalById(a.kind);
+  const called = await ui.askName({ kind: baby ? info.baby : info.name, art: animalSVG(a.kind, { baby }), name: a.name, again: true, save: (to) => act({ type: 'renameAnimal', id, name: to }) });
+  $('critter-card').querySelector('[data-act="rename"]')?.focus({ preventScroll: true });
+  if (called === a.name) return '';
+  say('farm-msg', `Hello, ${called}!`);
+  if (ui.place() === 'farm') {
+    speak(a);
+    ui.hearts(critters.get(id), 3);
+  }
+  return called;
+}
+
 async function digCrop(tile) {
   const crop = $('patch').querySelector(`[data-tile="${tile}"] svg`);
   const [art, box] = [crop.outerHTML, crop.getBoundingClientRect()];
@@ -334,10 +377,11 @@ async function digCrop(tile) {
 async function adopt(kind, where) {
   const r = await act({ type: 'buyAnimal', kind }, where);
   if (!r) return null;
-  ui.sounds.chime();
   $('adopt').close();
-  ui.toast(`${animalSVG(r.animal.kind, { baby: true })}<span>Say hi to <strong>${esc(r.animal.name)}</strong>! Babies grow up while you focus.</span>`, 'pink');
-  setTimeout(() => { const a = state.farm.animals.find((x) => x.id === r.animal.id); if (a) speak(a); }, 700);
+  const { id, name } = r.animal;
+  const called = await ui.askName({ kind: animalById(kind).baby, art: animalSVG(kind, { baby: true }), name, save: (to) => act({ type: 'renameAnimal', id, name: to }) });
+  ui.toast(`${animalSVG(kind, { baby: true })}<span>Say hi to <strong>${esc(called)}</strong>! Babies grow up while you focus.</span>`, 'pink');
+  setTimeout(() => { const a = state.farm.animals.find((x) => x.id === id); if (a) speak(a); }, 300);
   return r;
 }
 
@@ -386,11 +430,26 @@ export function initFarm(hooks) {
   $('farm-shovel').innerHTML = ui.shovel;
   $('farm-shovel').addEventListener('click', () => farmShovel());
   $('harvest-all').addEventListener('click', async () => {
-    const r = await act({ type: 'harvest' });
+    const r = await act({ type: 'gather' });
     if (!r) return;
     ui.sounds.chime();
     floatGot($('patch'), r.got);
-    say('farm-msg', `Harvested ${gotText(r.got)}! It's in your kitchen now.`);
+    say('farm-msg', `You got ${gotText(r.got)}! It's in your kitchen now.`);
+    const copy = structuredClone(state.farm); // what planting it all again would cost: try it on a copy first
+    r.was.forEach(({ tile }) => { copy.patch[tile] = null; });
+    let again;
+    try {
+      again = plantAgain(copy, { was: r.was }, state);
+    } catch {
+      return; // nothing to plant, or no coins for it
+    }
+    ui.toast(`${[...new Set(r.was.map((x) => x.crop))].slice(0, 3).map((id) => itemSVG(id)).join('')}<span>Plant the same again?</span>`, 'good', {
+      button: `Replant${again.planted < r.was.length ? ` ${again.planted} of ${r.was.length}` : ''}${again.cost ? ` · ${plural(again.cost, 'coin')}` : ''}`,
+      action: async () => {
+        const res = await act({ type: 'plantAgain', was: r.was });
+        if (res) { ui.sounds.pop(); say('farm-msg', `Planted ${res.planted === 1 ? 'it' : `all ${res.planted}`} again${res.cost ? ` for ${plural(res.cost, 'coin')}` : ''}! Everything here grows while you focus.`); }
+      },
+    });
   });
   $('plant-all').addEventListener('click', async () => {
     const r = await act({ type: 'plantCrop', crop: seed });
@@ -431,13 +490,11 @@ export function initFarm(hooks) {
     if (e.key === 'Escape' && picked) unpick();
     else if (e.key === 'Escape') farmShovel(false);
   });
-  $('critter-card').addEventListener('change', async (e) => {
-    if (e.target.id !== 'cc-name') return;
-    const name = e.target.value;
-    e.target.blur();
-    const r = await act({ type: 'renameAnimal', id: picked, name });
-    if (r) say('farm-msg', `Hello, ${r.animal.name}!`);
-    else e.target.value = state.farm.animals.find((x) => x.id === picked)?.name || '';
+  $('barnyard').addEventListener('contextmenu', (e) => { // right-click somebody to rename them
+    const id = e.target.closest('[data-animal]')?.dataset.animal;
+    if (!id) return;
+    e.preventDefault();
+    renameAnimal(id);
   });
   $('critter-card').addEventListener('click', async (e) => {
     const what = e.target.closest('[data-act]')?.dataset.act;
@@ -450,6 +507,10 @@ export function initFarm(hooks) {
     } else if (what === 'pet') {
       const r = await act({ type: 'keepAsPet', id: a.id, on: !a.pet });
       if (r) { ui.sounds.chime(); say('farm-msg', r.animal.pet ? `${a.name} is your pet now, and will visit your garden too!` : `${a.name} lives on the farm full time again.`); }
+    } else if (what === 'rename') {
+      renameAnimal(a.id);
+    } else if (a.pet || !isGrown(a)) {
+      notDinner(a);
     } else {
       const info = animalById(a.kind);
       $('bye-title').textContent = `Say goodbye to ${a.name}?`;

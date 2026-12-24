@@ -78,6 +78,11 @@ main { flex: 1; padding: 0 18px 10px; display: flex; flex-direction: column; ali
 .seed label .plant { width: 46px; }
 .seed label:hover { transform: translateY(-2px); }
 .seed input:checked + label { border-color: #5a3f33; transform: translateY(-2px); }
+/* Nothing picked yet: the seeds wave when you press the button too soon. */
+#start[aria-disabled='true'] { background: var(--surface-2, #efe6dc); color: var(--ink-2); box-shadow: none; text-shadow: none; }
+#seed-tray.wave .seed { animation: seed-wave 0.5s cubic-bezier(0.3, 1.5, 0.6, 1) both; }
+#seed-tray.wave .seed:nth-child(2) { animation-delay: 0.07s; } #seed-tray.wave .seed:nth-child(3) { animation-delay: 0.14s; } #seed-tray.wave .seed:nth-child(4) { animation-delay: 0.21s; } #seed-tray.wave .seed:nth-child(n + 5) { animation-delay: 0.28s; }
+@keyframes seed-wave { 40% { transform: translateY(-9px) rotate(-4deg); } 70% { transform: rotate(3deg); } }
 .seed input:focus-visible + label { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .seed.locked label .plant { filter: saturate(0.6); opacity: 0.6; }
 .seed .price {

@@ -220,8 +220,10 @@ try:
     time.sleep(0.4)
     check(c.eval(pop, "!document.getElementById('buy').hidden"), "clicking a locked seed opens the unlock prompt")
     check("costs 40 coins" in c.eval(pop, "document.getElementById('buy-text').textContent"), "prompt says the price and that you can't afford it yet")
-    check(c.eval(pop, "document.getElementById('seed-daisy').checked"), "daisy stays picked")
+    check(not c.eval(pop, "!!document.querySelector('#seed-tray input:checked')"), "without picking a flower for you")
     c.eval(pop, "document.getElementById('buy-no').click()")
+    c.eval(pop, "document.getElementById('start').click()"); time.sleep(0.4)
+    check("Pick a flower" in c.eval(pop, "document.getElementById('start').textContent") and c.eval(pop, "chrome.storage.local.get('session').then(d => !d.session)"), "nothing gets planted until you've picked a flower")
     # pick the tulip
     c.eval(pop, "document.querySelector('label[for=seed-tulip]').click()")
     time.sleep(0.5)
@@ -345,8 +347,10 @@ try:
             pass  # that tab may still be loading an outside site (rate limits, no network)
 
     # --- complete a short session (1 minute) and let the alarm fire
-    c.eval(pop, "document.getElementById('result-secondary').click()")  # done for now
+    check(c.eval(pop, "document.getElementById('result-secondary').hidden && document.getElementById('result-primary').textContent") == "Choose a new flower", "after a wilted plant you choose a new flower")
+    c.eval(pop, "document.getElementById('result-primary').click()")
     time.sleep(0.5)
+    check(c.eval(pop, "!document.getElementById('view-idle').hidden && !document.querySelector('#seed-tray input:checked')"), "and none is picked for you")
     c.eval(pop, "chrome.runtime.sendMessage({type:'start', kind:'focus', minutes:1})")
     time.sleep(0.5)
     # blocked page open during session should flip to "free" when the session ends
@@ -435,7 +439,7 @@ try:
         check(q("document.getElementById('garden').dataset.sky") == "day", "garden sky can be set to always day")
         check(q("document.getElementById('t-grown').textContent") == "34", "journal counts 34 plants grown")
         check(q("document.getElementById('level-title').textContent").strip() != "" and "5" in q("document.getElementById('lvl-badge').textContent"), "HUD shows level 5 and its title")
-        check(q("document.querySelectorAll('#bed .plot:not(.locked)').length") == 6 and q("document.querySelectorAll('#bed .plot.locked').length") == 0, "34 plants open all 6 plots of the meadow")
+        check(q("document.querySelectorAll('#bed .plot[data-plot]').length") == 6 and q("document.querySelectorAll('#bed .plot.closed').length") == 0, "34 plants open all 6 plots of the meadow")
         check(q("document.querySelectorAll('#bed [data-plant]').length") == 34, "and all 34 stand in the garden")
         check("Lily Pond opens in 2 more" in q("document.getElementById('meadow-foot').textContent"), "a note says when the next part of the garden opens")
         check(q("document.querySelectorAll('#bed li.slot.rare').length") > 0, "rare blooms show in the garden")
@@ -463,7 +467,12 @@ try:
         check(panel("pets"), "Pets button opens the pets panel")
         check(q("document.querySelectorAll('#pet-slots .pet-slot.filled').length") == 3, "3 pet slots in use at level 5")
         q("document.querySelector('[data-adopt=bunny]').click()"); time.sleep(1)
-        check(q("(() => { const r = document.querySelector('.toast.pink')?.getBoundingClientRect(); return !!r && r.top > 60 && r.height < 70; })()"), "a message says the new pet joined your garden")
+        check(q("document.getElementById('name-pet').open && document.getElementById('name-label').textContent") == "What will you call your bunny?", "a popup asks what you'll call your new pet")
+        c.send("Input.insertText", {"text": "Waffles"}, g); time.sleep(0.2)
+        check(q("document.getElementById('name-input').value + document.getElementById('name-save').textContent") == "WafflesHi, Waffles!", "you can type its name right away")
+        shot(g, "name-pet.png")
+        q("document.getElementById('name-save').click(); 1"); time.sleep(0.8)
+        check(q("(() => { const t = document.querySelector('.toast.pink'), r = t?.getBoundingClientRect(); return !!r && r.top > 60 && r.height < 70 && t.innerText.includes('Waffles'); })()") and q("document.getElementById('pets').open"), "a message says Waffles joined your garden")
         st = q("chrome.storage.local.get(['coins','pets'])")
         check(st["coins"] == 0 and "bunny" in st["pets"]["owned"] and "bunny" not in st["pets"]["equipped"], "adopting Mochi Bunny spends 35 coins (slots full, so it waits)")
         check(q("document.querySelector('[data-adopt=star]') === null"), "Wish Star can't be adopted with 0 coins")
@@ -480,6 +489,10 @@ try:
         close("pets")
         q("document.querySelector('#pet-lane .pet[data-pet=bunny]').click(); 1"); time.sleep(0.4)
         check("Hoppy Harvest" in q("document.querySelector('#pet-lane .pet[data-pet=bunny] .bubble').textContent"), "clicking a pet shows its boost")
+        # the flower chooser, with what you bought in the shop already picked
+        check(panel("picker", "#change-seed") and q("document.querySelector('#pick-seeds input:checked').value") == "blossom" and "Plant a blossom tree" in q("document.getElementById('pick-plant').innerText"), "Change flower opens the chooser, with your new blossom tree picked")
+        shot(g, "picker.png")
+        close("picker")
         # zoom in on a plot: tap a plant, step to the next plot, zoom back out
         q("document.querySelector('#bed .plot[data-plot=\"1\"] [data-plant]').click(); 1"); time.sleep(1.2)
         check(q("!document.getElementById('closeup').hidden && document.getElementById('garden').classList.contains('zoomed')"), "tapping a plant zooms in on its plot")
@@ -490,7 +503,17 @@ try:
         check(moved < 1, f"a longer line grows upwards, not down over the plant's face ({moved})")
         cards = q("[...document.querySelectorAll('#cu-plants .cu-card strong')].map(x => x.textContent)")
         check(all(cards) and len(cards) == 6, f"every spot has a name card ({cards})")
+        if take_shots:  # wait for some company
+            for _ in range(80):
+                if q("document.querySelectorAll('#cu-plants .visitor').length") > 1:
+                    break
+                time.sleep(0.25)
+            q("(document.querySelector('#cu-plants .visitor.butterfly') || document.querySelector('#cu-plants .visitor'))?.closest('.cu-slot').querySelector('.cu-plant').click(); 1")
         shot(g, "zoom.png")
+        q("document.querySelector('#cu-plants .cu-slot:nth-child(3) [data-repot]').click(); 1"); time.sleep(0.4)
+        check(q("document.getElementById('pot-menu').matches(':popover-open') && document.querySelectorAll('#pot-menu [data-pot]').length") == 5, "the little pot button shows the pots you have")
+        shot(g, "pot-menu.png")
+        q("document.getElementById('pot-menu').hidePopover(); 1")
         q("document.getElementById('cu-next').click(); 1"); time.sleep(0.5)
         check(q("document.getElementById('cu-title').textContent") == "Plot 2" and q("location.hash") == "#plot-2", "the arrow moves to the next plot")
         q("document.getElementById('cu-out').click(); 1"); time.sleep(0.8)
@@ -648,6 +671,7 @@ try:
         shot(pop, "popup-night.png")
         q("chrome.storage.local.get('settings').then(d => chrome.storage.local.set({settings: {...d.settings, sky: 'day'}}))"); time.sleep(0.6)
         c.send("Page.reload", {}, pop); wait_ready(pop)
+        c.eval(pop, "document.querySelector('label[for=seed-sunflower]').click()"); time.sleep(0.5)
         shot(pop, "popup-idle.png")
         q("chrome.storage.local.get('settings').then(d => chrome.storage.local.set({settings: {...d.settings, sky: 'clock'}}))"); time.sleep(0.4)
 

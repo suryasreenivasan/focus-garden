@@ -4,7 +4,7 @@
 import { loadAll, originsFor } from './lib/store.js';
 import { newSeed, speciesName } from './lib/plants.js';
 import { seedById, potById, levelInfo } from './lib/catalog.js';
-import { squishyById } from './lib/squishies.js';
+import { petName, squishyById } from './lib/squishies.js';
 import { dayKey } from './lib/stats.js';
 import { bloomReward, addPetXp, helpersOf, plotsFor, areaOf, areaName, isDug, petSlotsFor, VARIANTS, dewLeft } from './lib/game.js';
 import * as farmRules from './lib/farm.js';
@@ -80,11 +80,11 @@ function oneAtATime(fn) {
   return run;
 }
 
-const FARM_ACTIONS = ['plantCrop', 'digCrop', 'harvest', 'buyAnimal', 'collect', 'keepAsPet', 'renameAnimal', 'toKitchen', 'cook', 'eat'];
-const QUEUED = new Set([...FARM_ACTIONS, 'start', 'giveUp', 'buy', 'equip', 'collectDew', 'digUp', 'putBack']);
+const FARM_ACTIONS = ['plantCrop', 'plantAgain', 'digCrop', 'harvest', 'gather', 'buyAnimal', 'collect', 'keepAsPet', 'renameAnimal', 'toKitchen', 'cook', 'eat'];
+const QUEUED = new Set([...FARM_ACTIONS, 'start', 'giveUp', 'buy', 'equip', 'renamePet', 'collectDew', 'digUp', 'putBack', 'repot']);
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  const handlers = { start, giveUp, dismissResult, buy, equip, musicPlay, musicStop, musicVolume, restoreTabs, prepareUninstall, cancelUninstall, backToWork, collectDew, digUp, putBack };
+  const handlers = { start, giveUp, dismissResult, buy, equip, renamePet, musicPlay, musicStop, musicVolume, restoreTabs, prepareUninstall, cancelUninstall, backToWork, collectDew, digUp, putBack, repot };
   const fn = FARM_ACTIONS.includes(msg?.type) ? farmAction : handlers[msg?.type];
   if (!fn || msg.target === 'offscreen') return false;
   (QUEUED.has(msg.type) ? oneAtATime(() => fn(msg, _sender)) : fn(msg, _sender))
@@ -93,26 +93,29 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true; // keep the channel open for the async reply
 });
 
-async function start({ kind = 'focus', minutes }) {
+async function start({ kind = 'focus', minutes, seed, pot }) {
   const { session } = await loadAll();
   if (session) throw new Error('A session is already running.');
   minutes = Math.round(Number(minutes));
   if (!Number.isFinite(minutes) || minutes < 1 || minutes > 180) throw new Error('Pick between 1 and 180 minutes.');
-  await startPhase(kind === 'break' ? 'break' : 'focus', minutes);
+  const { choice, unlocked } = await loadAll();
+  if (seed === 'surprise' || unlocked.seeds.includes(seed)) choice.seed = seed;
+  if (unlocked.pots.includes(pot)) choice.pot = pot;
+  await startPhase(kind === 'break' ? 'break' : 'focus', minutes, choice);
 }
 
-/** What to plant: the seed and pot picked in the popup (a random unlocked seed for "Surprise me"). */
-async function nextPlant() {
-  const { choice, unlocked } = await loadAll();
+/** What to plant: the seed and pot you picked (a random one of your seeds for "Surprise me"). */
+async function plantFor(choice) {
+  const { unlocked } = await loadAll();
   const species = choice.seed === 'surprise'
     ? unlocked.seeds[Math.floor(Math.random() * unlocked.seeds.length)]
     : choice.seed;
   return { species, pot: choice.pot, seed: newSeed() };
 }
 
-async function startPhase(kind, minutes) {
+async function startPhase(kind, minutes, choice) {
   const now = Date.now();
-  const plant = kind === 'focus' ? await nextPlant() : {};
+  const plant = kind === 'focus' ? await plantFor(choice) : {};
   const next = {
     id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     kind,
@@ -121,7 +124,8 @@ async function startPhase(kind, minutes) {
     endsAt: now + minutes * 60_000,
     ...plant,
   };
-  await chrome.storage.local.set({ session: next, lastResult: null });
+  // Next time you get to pick a flower again.
+  await chrome.storage.local.set({ session: next, lastResult: null, ...(kind === 'focus' ? { choice: { ...choice, picked: false } } : {}) });
   chrome.alarms.create(ALARM_END, { when: next.endsAt });
   chrome.alarms.create(ALARM_TICK, { periodInMinutes: 1 });
   await applyBlocking(next);
@@ -196,6 +200,23 @@ async function putBack({ id, undo }) {
   await chrome.storage.local.set({ history, farm });
 }
 
+/** Move a plant (or the one that's growing right now) to another one of your pots. */
+async function repot({ id, pot }) {
+  const { history, session, unlocked } = await loadAll();
+  if (!unlocked.pots.includes(pot)) throw new Error('You don\'t have that pot yet.');
+  if (id === 'growing') {
+    if (session?.kind !== 'focus') throw new Error('Nothing is growing right now.');
+    session.pot = pot;
+    await chrome.storage.local.set({ session });
+    return { pot };
+  }
+  const plant = history.find((h) => h.id === id && h.status === 'grown');
+  if (!plant || isDug(plant)) throw new Error('That plant is not in your garden any more.');
+  plant.pot = pot;
+  await chrome.storage.local.set({ history });
+  return { pot };
+}
+
 /**
  * Everything on the farm and in the kitchen. The rules live in lib/farm.js; this pays and saves. All of it
  * works while you focus except cooking, and even then a dish you had already started can be finished.
@@ -234,7 +255,7 @@ async function buy({ kind, id }) {
   await chrome.storage.local.set({
     coins: coins - item.price,
     unlocked,
-    choice: { ...choice, [kind]: id },
+    choice: { ...choice, [kind]: id, ...(kind === 'seed' ? { picked: true } : {}) },
   });
   return { coins: coins - item.price };
 }
@@ -254,6 +275,16 @@ async function equip({ id, on }) {
   }
   await chrome.storage.local.set({ pets });
   return pets;
+}
+
+/** Call a pet something else. Without a name, it goes by its own again. */
+async function renamePet({ id, name }) {
+  const { pets } = await loadAll();
+  if (!pets.owned.includes(id)) throw new Error('Adopt that pet first.');
+  pets.names[id] = farmRules.cleanName(name);
+  if (!pets.names[id] || pets.names[id] === squishyById(id).name) delete pets.names[id];
+  await chrome.storage.local.set({ pets });
+  return { name: petName(pets, id) };
 }
 
 async function dismissResult() {

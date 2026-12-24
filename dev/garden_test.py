@@ -1,4 +1,5 @@
-"""Checks the garden that never fills up, its parts, the shovel and every plant in headless Edge. Takes about a minute.
+"""Checks the garden that never fills up, its parts, the shovel, choosing flowers, pots, pet names, the animals that visit and
+every plant in headless Edge. Takes about two minutes.
 
     python dev/garden_test.py          run the checks
     python dev/garden_test.py shots    also re-take the screenshots of the garden's parts in docs/screenshots
@@ -87,10 +88,25 @@ try:
             print("  saved", name)
 
     key = lambda k, ctrl=False: [c.send("Input.dispatchKeyEvent", {"type": t, "key": k, "code": "Key" + k.upper() if len(k) == 1 else k, "modifiers": 2 if ctrl else 0}, g) for t in ("keyDown", "keyUp")]
+    escape = lambda: [c.send("Input.dispatchKeyEvent", {"type": t, "key": "Escape", "code": "Escape", "windowsVirtualKeyCode": 27}, g) for t in ("keyDown", "keyUp")]  # with the code that closes a dialog
     area = "document.querySelector('#area-sign strong')?.textContent"
     click = lambda sel: q(f"document.querySelector({json.dumps(sel)}).click(); 1")
     spot = lambda pid: q(f"(() => {{ const s = document.querySelector('#bed [data-id=\"{pid}\"], #bed #{pid}'); return s && [+s.closest('.plot').dataset.plot, [...s.parentElement.children].indexOf(s)] }})()")
     toasts = lambda: q("document.getElementById('toasts').innerText")
+    view = lambda: q("document.getElementById('garden').dataset.view")
+
+    def mouse(sel, button="left", clicks=1, first=False):
+        """A real click in the middle of something."""
+        x, y = q(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); e.scrollIntoView({{block: 'nearest'}}); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }})()")
+        c.send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y}, g)
+        for n in range(1, clicks + 1):
+            for kind in ("mousePressed", "mouseReleased"):
+                c.send("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y, "button": button, "buttons": 2 if button == "right" else 1, "clickCount": n}, g)
+
+    def type_name(text):
+        """Types into the popup that asks for a name, and saves it."""
+        until("document.getElementById('name-pet').open && document.activeElement.id === 'name-input'", 4)
+        q("document.getElementById('name-input').select(); 1"); c.send("Input.insertText", {"text": text}, g); click("#name-save")
     look(calm=True); size()
 
     # ---------- the rules, on their own ----------
@@ -130,6 +146,8 @@ try:
         const svg = plantSVG({species: s.id, seed, pot: 'mint', growth, state});
         if (/NaN|undefined|null|Infinity/.test(svg) || parser.parseFromString(svg.includes('xmlns=') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'), 'image/svg+xml').querySelector('parsererror')) out.art.push([s.id, seed, growth, state]);
       }
+      out.buds = ['daisy', 'tulip', 'sunflower', 'poppy', 'rose'].filter(species => { const at = (growth) => plantSVG({species, seed: 12, pot: 'mint', growth, state: 'growing'}); const colours = (svg) => new Set(svg.match(/fill="#[0-9a-f]{6}"/g));
+        const [leafy, bud, open] = [0.3, 0.6, 0.95].map(x => colours(at(x))); return ![...bud].some(c => open.has(c) && !leafy.has(c)); });
       const looks = new Set(SEEDS.map(s => plantSVG({species: s.id, seed: 5, pot: 'mint', growth: 1, state: 'grown'}))); out.looks = looks.size;
       const lines = await (await fetch('/scripts/garden.js')).text(); out.quiet = SEEDS.filter(s => !new RegExp(`\\\\n  ${s.id}: \\\\['`).test(lines)).map(s => s.id);
       return out; })()""")
@@ -140,15 +158,86 @@ try:
     check(not r["wrong"], f"planting, digging up and putting back 5,400 times: plants keep their own spot, and new ones take the first free one ({sorted(set(r['wrong']))})")
     check(r["seeds"] == 19 and r["free"] == ["daisy", "tulip"] and r["cheapFirst"] and r["told"], f"19 seeds, two of them free, each with a name, a line about it and a colour ({r['seeds']}, {r['free']})")
     check(not r["art"] and r["looks"] == 19, f"every plant is drawn properly at every stage ({r['art'][:4]}, {r['looks']} different)")
+    check(not r["buds"], f"a flower shows its colour in the bud before it opens ({r['buds']})")
     check(not r["quiet"], f"every plant has something to say ({r['quiet']})")
+
+    # ---------- a new garden is one plot, seen from up close ----------
+    free = {"unlocked": {"seeds": ["daisy", "tulip"], "pots": ["terracotta", "cream"]}, "choice": {"seed": "daisy", "pot": "terracotta"}}
+    grow(0, **free); visit()
+    plots = lambda: q("[...document.querySelectorAll('#bed .plot[data-plot]')].map(x => x.dataset.plot).join()")
+    signs = lambda: q("[...document.querySelectorAll('.soon-sign')].map(x => x.innerText.replace(/\\s+/g, ' ')).join()")
+    width = lambda: q("document.querySelector('#bed .plot[data-plot=\"1\"]').getBoundingClientRect().width")
+    one = width()
+    check(view() == "one" and plots() == "1" and one > 700 and signs() == "Plot 2 3 more plants", f"a new garden is one big plot, and a little sign says when the next one opens ({plots()}, {one:.0f} px wide, {signs()!r})")
+    check(q("document.querySelectorAll('#bed .plot.closed').length") == 2 and not q("!!document.querySelector('#bed .locked, .lock-sign, [data-locked], #bed .lock')"), "with bushes and wild flowers around it, and no padlocks")
+    check(q("document.querySelector('.slot.next .next-tag').textContent") == "Plant here" and q("document.getElementById('plant-now').innerText") == "Choose your first flower" and not q("document.getElementById('change-seed').checkVisibility()"), "it says where to plant, and to choose your first flower")
+    grow(3, **free); visit(); two = width(); grow(8, **free); visit()
+    check(view() == "all" and plots() == "3,1,2" and one > two > width(), f"the camera moves back when plots open: 1, then 2, then all of them ({one:.0f}, {two:.0f}, {width():.0f} px)")
+
+    # ---------- you choose every flower yourself ----------
+    grow(4, **free); visit()  # saved by an older version: nothing says that you picked this one
+    sess = lambda: stored("session").get("session")
+    check(q("document.getElementById('plant-now').innerText") == "Choose your next flower", "a garden from an older version asks what to plant next, too")
+    click("#plant-now")
+    check(until("document.getElementById('picker').open") and q("document.getElementById('pick-plant').disabled") and not q("!!document.querySelector('#pick-seeds input:checked')") and not sess(), "the button opens the flowers, with none of them picked for you")
+    check(q("document.querySelector('.pick em').parentElement.innerText.replace(/\\s+/g, ' ')") == "Last time Daisy" and q("document.activeElement.value") == "daisy", "the one from last time has a tag, and the arrow keys start there")
+    check(q("[...document.querySelectorAll('#pick-seeds input')].map(x => x.value).join()") == "daisy,tulip,surprise" and q("document.querySelector('.pick.more').innerText.trim()") == "17 more in the shop", "you see the seeds you own, a surprise, and how many the shop has")
+    mouse("#pick-seeds input[value=tulip]"); mouse("#pick-pots input[value=cream]"); mouse("#pick-times input[value='15']"); time.sleep(0.2)
+    check(q("document.getElementById('pick-plant').innerText.replace(/\\s+/g, ' ')") == "Plant a tulip 15 minutes of focus", f"the button says what it will plant ({q('document.getElementById(`pick-plant`).innerText')!r})")
+    mouse("#pick-plant")
+    check(until("chrome.storage.local.get('session').then(d => !!d.session)") and [sess()[k] for k in ("species", "pot", "minutes")] == ["tulip", "cream", 15] and until("!document.getElementById('picker').open"), "and plants exactly that")
+    ch = stored("choice", "settings"); check(ch["choice"]["picked"] is False and ch["settings"]["focusMinutes"] == 15 and ch["settings"]["breakMinutes"] == 3, f"next time it asks again, and remembers how long you like to focus ({ch['choice']})")
+    key("p"); time.sleep(0.2); check(not q("document.getElementById('picker').open"), "while it grows there's nothing to choose")
+    send({"type": "giveUp"}); send({"type": "dismissResult"}); until("document.getElementById('plant-now').checkVisibility()")
+    key("p"); check(until("document.getElementById('picker').open"), "P opens the flowers")
+    mouse("#pick-seeds input[value=daisy]", clicks=2)
+    check(until("chrome.storage.local.get('session').then(d => d.session?.species === 'daisy')", 4), "a double-click plants one right away")
+    send({"type": "giveUp"}); c.eval(sw, "chrome.storage.local.set({choice: {seed: 'rose', pot: 'gold', picked: true}})"); time.sleep(0.2)
+    check(not send({"type": "start", "kind": "focus", "minutes": 25, "seed": "bonsai", "pot": "cream"}).get("result", {}).get("species") == "bonsai", "a flower you don't own can't be planted")
+    send({"type": "giveUp"})
+
+    # ---------- right-click a plant for a new pot ----------
+    grow(9, unlocked={"seeds": ["daisy", "tulip"], "pots": ["terracotta", "cream", "mint"]}, choice={"seed": "tulip", "pot": "terracotta"}); visit()
+    pot = lambda pid: next(h for h in stored("history")["history"] if h["id"] == pid)["pot"]
+    mouse("[data-plant=p9]", "right")
+    check(until("document.getElementById('pot-menu').matches(':popover-open')", 3) and q("document.querySelector('#pot-menu strong').innerText") == "A pot for your daisy" and q("document.querySelector('#pot-menu [aria-pressed=true]').dataset.pot") == pot("p9") == "mint", "right-clicking a plant shows your pots, with the one it stands in marked")
+    check(q("(() => { const b = document.getElementById('pot-menu').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight; })()"), "the little menu fits on the screen")
+    mouse("#pot-menu [data-pot=cream]")
+    check(until("chrome.storage.local.get('history').then(d => d.history.find(h => h.id === 'p9').pot === 'cream')") and until("!!document.querySelector('#bed [data-id=p9] .say')", 3) and not q("document.getElementById('pot-menu').matches(':popover-open')"), "clicking one switches the pot, and the plant likes it")
+    bad = [send({"type": "repot", "id": "p9", "pot": "gold"}), send({"type": "repot", "id": "nope", "pot": "mint"}), send({"type": "repot", "id": "p9", "pot": "bucket"})]
+    check(not any(r["ok"] for r in bad) and pot("p9") == "cream" and stored("coins")["coins"] == 60, f"only pots you own, and switching is free ({[r.get('error') for r in bad]})")
+    mouse(".slot.next button", "right"); check(until("document.querySelector('#pot-menu strong').innerText === 'A pot for your next plant'", 3), "the empty pot can be switched as well")
+    mouse("#pot-menu [data-pot=mint]"); check(until("chrome.storage.local.get('choice').then(d => d.choice.pot === 'mint' && !d.choice.picked)", 4), "without picking the flower for you")
+    send({"type": "start", "kind": "focus", "minutes": 25, "seed": "tulip", "pot": "mint"}); until("!!document.getElementById('growing-slot')"); mouse("#growing-slot button", "right"); until("document.getElementById('pot-menu').matches(':popover-open')", 3); mouse("#pot-menu [data-pot=terracotta]")
+    check(until("chrome.storage.local.get('session').then(d => d.session.pot === 'terracotta')", 4), "even the one that's growing right now")
+    send({"type": "giveUp"}); key("d"); mouse("[data-plant=p9]", "right"); time.sleep(0.2); check(not q("document.getElementById('pot-menu').matches(':popover-open')"), "but not while you hold the shovel"); key("Escape")
+    visit("garden.html#plot-1", "document.querySelector('.cu-pot')"); mouse(".cu-slot:nth-child(2) .cu-pot")
+    check(until("document.getElementById('pot-menu').matches(':popover-open') && document.querySelector('#pot-menu strong').innerText === 'A pot for your tulip'", 3), "up close there's a button for it too, for touch screens and the keyboard")
+
+    # ---------- names for your pets ----------
+    grow(20, coins=300, pets={"owned": ["frog"], "equipped": ["frog"], "xp": {}}); visit("garden.html#pets", "document.querySelector('[data-adopt=bunny]')")
+    asked = lambda: q("document.getElementById('name-pet').open && document.getElementById('name-label').innerText")
+    names = lambda: stored("pets")["pets"].get("names", {})
+    click("[data-adopt=bunny]")
+    check(until("document.getElementById('name-pet').open") and asked() == "What will you call your bunny?" and until("document.activeElement.id === 'name-input'", 3), f"a new pet asks for a name ({asked()!r})")
+    tag = lambda name: f"document.querySelector('#pet-lane [data-pet=bunny] .pet-tag').textContent === '{name} Lv 1'"
+    c.send("Input.insertText", {"text": " Sir   <b>Hop"}, g); click("#name-save")
+    check(until("!document.querySelector('dialog[open]')") and names().get("bunny") == "Sir <b>Hop" and until(tag("Sir <b>Hop"), 4), f"and wears it in the garden, whatever you type ({names()})")
+    check(until("document.querySelector('#pet-lane [data-pet=bunny] .bubble')?.innerText.includes(`I'm Sir <b>Hop`)", 4), "it says hi with its new name")
+    mouse("#pet-lane [data-pet=bunny]", "right"); check(until("document.getElementById('name-pet').open", 3) and q("document.getElementById('name-input').value") == "Sir <b>Hop", "right-clicking a pet renames it")
+    type_name("Waffles"); check(until(tag("Waffles"), 4) and names()["bunny"] == "Waffles", "on the spot")
+    click(".side-menu [data-open=pets]"); until("document.getElementById('pets').open"); click("[data-rename=frog]"); until("document.getElementById('name-pet').open"); escape()
+    check(until("!document.getElementById('name-pet').open") and "frog" not in names() and q("document.getElementById('pets').open"), "changing your mind keeps the old name")
+    click("[data-rename=bunny]"); until("document.getElementById('name-pet').open"); q("document.getElementById('name-input').value = ''; 1"); click("#name-save"); time.sleep(0.3)
+    check(q("!!document.querySelector('#pet-list [data-rename=bunny]')") and not send({"type": "renamePet", "id": "star", "name": "Nope"})["ok"], f"a pet always has a name, and you can only name your own ({names()})")
+    q("document.querySelectorAll('dialog[open]').forEach(d => d.close()); 1")
 
     # ---------- 18 plants: is there room for number 19? ----------
     grow(18); visit()
-    check(q("document.querySelectorAll('#bed .slot[data-id]').length") == 18 and q("document.querySelectorAll('#bed .plot:not(.locked)').length") == 4, "18 plants stand in 3 full plots, and a 4th plot is open")
+    check(q("document.querySelectorAll('#bed .slot[data-id]').length") == 18 and q("document.querySelectorAll('#bed .plot:not(.closed)').length") == 4, "18 plants stand in 3 full plots, and a 4th plot is open")
     check(q("document.querySelector('.slot.next').closest('.plot').dataset.plot") == "4" and "plot 5 opens in 6 more" in q("document.getElementById('meadow-foot').innerText"), "the next one grows in plot 4, and the note says when plot 5 opens")
     check(q("document.getElementById('area-nav').hidden"), "with one part of the garden there's no sign yet")
-    check(q("[...document.querySelectorAll('.lock-sign')].map(x => x.innerText.replace(/\\s+/g, ' ')).join()") == "Plot 5 6 more plants,Plot 6 at 30 plants", "closed plots say how many plants they need")
-    click("[data-locked='5']"); check("Plot 5 opens when you've grown 24 plants. 6 more to go!" in toasts(), "tapping one tells you more")
+    check(signs() == "Plot 5 6 more plants" and q("document.querySelectorAll('.plot.closed .wild').length") == 2, "where the next plots will be there are bushes and wild flowers, and one sign")
 
     # ---------- a bloom that opens a new part of the garden ----------
     grow(35); visit()
@@ -223,8 +312,8 @@ try:
     check(until("!document.querySelector('#bed [data-id]')") and until("!document.getElementById('garden').classList.contains('digging')") and "stays in your journal" in toasts(), "digging up the last plant puts the shovel away")
     key("d"); check("Nothing to dig up yet" in toasts() and q("!document.getElementById('garden').classList.contains('digging')"), "an empty garden has nothing to dig up")
     # up close
-    grow(20); visit("garden.html#plot-1", "document.querySelector('.cu-dig')"); click(".cu-slot:nth-child(3) .cu-dig")
-    check(until("document.querySelectorAll('.cu-dig').length === 5") and q("document.querySelector('.cu-slot:nth-child(3)').innerText").startswith("Next"), f"plants can be dug up in the close-up too ({q('document.querySelector(`.cu-slot:nth-child(3)`).innerText')!r})")
+    grow(20); visit("garden.html#plot-1", "document.querySelector('[data-dig]')"); click(".cu-slot:nth-child(3) [data-dig]")
+    check(until("document.querySelectorAll('[data-dig]').length === 5") and q("document.querySelector('.cu-slot:nth-child(3)').innerText").startswith("Next"), f"plants can be dug up in the close-up too ({q('document.querySelector(`.cu-slot:nth-child(3)`).innerText')!r})")
 
     # ---------- the shovel on the farm ----------
     grow(20, coins=50, farm={"patch": [None, None, {"crop": "corn", "min": 20, "bonus": 0}, {"crop": "carrot", "min": 99, "bonus": 0}], "animals": [{"id": "a", "kind": "chicken", "name": "Nugget", "age": 999, "work": 0, "waiting": 0, "pet": False}],
@@ -269,17 +358,40 @@ try:
     check(not bad, f"plots, sign and shovel fit on 11 screen sizes, from a phone to full HD ({bad})")
     grow(40, rare={"p34": "moonlit", "p33": "rainbow", "p31": "golden", "p30": "rainbow"}); bad = []  # the longest names there are
     for w, h in ((1920, 1080), (1280, 720), (1000, 600), (860, 700), (601, 800), (600, 800), (412, 760), (390, 844)):
-        size(w, h); visit("garden.html#plot-2", "(document.querySelectorAll('.cu-dig').length === 6)"); time.sleep(0.15)
+        size(w, h); visit("garden.html#plot-2", "(document.querySelectorAll('[data-dig]').length === 6)"); time.sleep(0.15)
         bad += [f"{w}x{h}: {x}" for x in q("""(() => { const box = (e) => e.getBoundingClientRect(); const out = []; const all = (s) => [...document.querySelectorAll('#closeup ' + s)].filter(e => e.checkVisibility());
           for (const e of all('.cu-arrow, .cu-card, .cu-dig, .cu-out, .cu-plant, .cu-hint')) { const b = box(e); if (b.left < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1 || b.top < 0) out.push(e.className + ' is cut off'); }
           const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
           const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
           if (all('.cu-arrow').length !== 2 || all('.cu-card').length !== 6) out.push('something is missing');
-          for (const d of all('.cu-dig')) if (all('.cu-card strong').some(n => hit(box(d), words(n)))) out.push('a shovel covers a name');
+          for (const d of all('.cu-dig')) if (all('.cu-card strong').some(n => hit(box(d), words(n)))) out.push((d.dataset.dig ? 'a shovel' : 'a pot') + ' covers a name');
+          const tools = all('.cu-dig').map(box); if (tools.length !== 12 || tools.some((a, i) => tools.some((b, j) => i < j && hit(a, b)))) out.push('the pot and shovel buttons touch each other');
           for (const s of ['.cu-card', '.cu-hint']) if (all(s).some(e => hit(box(e), box(document.querySelector('#closeup .cu-out'))))) out.push('the zoom-out button touches ' + s);
           return [...new Set(out)]; })()""")]
     check(not bad, f"up close, the arrows, names and shovels fit on 8 screen sizes ({bad})")
     size()
+
+    # ---------- butterflies, birds and bees ----------
+    moving = q("""(() => { const seen = {}, used = new Set(); const walk = (rules) => { for (const r of rules) { if (r.type === CSSRule.KEYFRAMES_RULE) seen[r.name] = (seen[r.name] || 0) + 1; else { if (r.style?.animationName) r.style.animationName.split(', ').forEach(n => used.add(n)); if (r.cssRules) walk(r.cssRules); } } };
+      for (const s of document.styleSheets) walk(s.cssRules); return [Object.keys(seen).filter(k => seen[k] > 1), [...used].filter(n => !seen[n] && !/^(none|initial|inherit|unset|var\\()/.test(n)), Object.keys(seen).length]; })()""")
+    check(not moving[0] and not moving[1] and moving[2] > 40, f"every movement is described exactly once, so none of them overrules another ({moving})")
+    grow(20); visit(); sitting = "document.querySelectorAll('#bed .visitor, #posts .visitor').length"
+    check(until(f"{sitting} > 0 && !document.querySelector('.flier:not([hidden])')", 6), "if you prefer less motion, the animals just sit in your garden")
+    look(calm=False); visit()
+    # Watch them for a while. "up" is where the top of the drawing points: straight up is 0 degrees, upside down is 180.
+    q("""window.flights = {left: 0, right: 0, worst: 0, landed: 0}; window.watch = setInterval(() => {
+      for (const f of document.querySelectorAll('.flier:not([hidden])')) { const svg = f.querySelector('svg'), m = svg.getScreenCTM(); const up = Math.abs(Math.atan2(m.c, m.d) * 180 / Math.PI); const x = f.getBoundingClientRect().x;
+        if (f.was !== undefined && Math.abs(x - f.was) > 1) flights[x < f.was ? 'left' : 'right'] += 1; f.was = x; flights.worst = Math.max(flights.worst, up); if (svg.getBoundingClientRect().width && m.d <= 0) flights.over = f.className; }
+      flights.landed = Math.max(flights.landed, document.querySelectorAll('#bed .plant .visitor').length); }, 60); 1""")
+    check(until("flights.left > 25 && flights.right > 25 && flights.landed > 0", 40), f"they fly both ways and land on your plants ({q('flights')})")
+    check(q("!flights.over && flights.worst < 45"), f"and nobody ever flies upside down ({q('flights')})")
+    until("!!document.querySelector('#bed [data-id] .visitor')", 25)
+    who = q("(() => { const li = document.querySelector('#bed [data-id] .visitor')?.closest('[data-id]'); if (!li) return null; li.querySelector('button').click(); return li.dataset.id; })()")
+    check(who and until(f"!document.getElementById('closeup').hidden && !!document.querySelector('#cu-plants [data-id=\"{who}\"] .visitor')", 3), f"zoom in on a plant and whoever sits there is still sitting there ({who})")
+    covers = f"(() => {{ const li = document.querySelector('#cu-plants [data-id=\"{who}\"]'), say = li.querySelector('.say')?.getBoundingClientRect(), v = li.querySelector('.visitor')?.getBoundingClientRect(); return say && (!v || say.bottom <= v.top + 2); }})()"
+    check(until(covers, 3), "the plant says something about it, and its bubble doesn't cover the animal")
+    time.sleep(4); sitting = q("[...document.querySelectorAll('#cu-plants [data-id]')].filter(li => li.querySelector('.visitor')).length")
+    check(sitting <= 4, f"up close at least two of the six plants stay free ({sitting} have a visitor)")
 
     # ---------- the parts of the garden, moving, for the pictures ----------
     look(calm=False); grow(47); visit(); key("ArrowLeft"); key("ArrowRight")
@@ -288,6 +400,7 @@ try:
     q("""new MutationObserver((m) => m.forEach((r) => r.addedNodes.forEach((n) => { if (n.className === 'dug') { n.remove = () => {}; n.getAnimations({subtree: true}).forEach((a) => { a.pause(); a.currentTime = 230; }); } }))).observe(document.getElementById('garden'), {childList: true}); 1""")
     key("d"); click("[data-plant=p5]")
     check(until("!!document.querySelector('.dug svg')", 3), "a plant you dig up pops out of the ground"); shot("shovel.png")
+    check(q("[...document.querySelectorAll('.slot .next-tag')].every(t => getComputedStyle(t).visibility === 'hidden')"), "and no label peeks out from behind it")
     key("Escape")
     if "shots" in sys.argv:
         for n, sky, name in ((144, "day", "area-lavender.png"), (216, "night", "area-snow.png")):

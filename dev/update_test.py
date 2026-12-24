@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cdp import CDP, close as close_browser, launch
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OLD = {"1.0.0": "5f41bc5", "1.1.0": "242884f", "1.2.0": "2517039", "1.3.0": "edbd668", "1.4.0": "113578c", "1.5.0": "28bb78a"}
+OLD = {"1.0.0": "5f41bc5", "1.1.0": "242884f", "1.2.0": "2517039", "1.3.0": "edbd668", "1.4.0": "0c8b6fd", "1.5.0": "4888bef", "1.6.0": "18567b3"}
 NEW = json.load(open(os.path.join(SRC, "manifest.json"), encoding="utf-8"))["version"]
 # What to do in each version, on top of growing a flower. (The first one had no shop.)
 SHOP = [{"type": "buy", "kind": "seed", "id": "cactus"}, {"type": "buy", "kind": "pot", "id": "mint"}]
@@ -24,6 +24,7 @@ PLAY = {
 }
 # Since 1.5 the farm starts empty, and the first chick is free.
 PLAY["1.5.0"] = [{"type": "buyAnimal", "kind": "chicken"}] + [{**m, "id": "first animal"} if m["type"] == "keepAsPet" else m for m in PLAY["1.4.0"]]
+PLAY["1.6.0"] = PLAY["1.5.0"] + [{"type": "digUp", "id": "old1"}]
 sys.stdout.reconfigure(encoding="utf-8")
 fails = []
 
@@ -155,6 +156,7 @@ try:
         ok = finish(p, sw)
         after = c.eval(p, "import('/lib/store.js').then(m => m.loadAll())")
         grew = "farm" not in was or ([t and t["min"] for t in after["farm"]["patch"] if t] == [t["min"] + 50 for t in was["farm"]["patch"] if t] and after["farm"]["animals"][0]["age"] == was["farm"]["animals"][0]["age"] + 50)
+        check(after["choice"]["picked"] is False and until(p, "document.getElementById('result-primary').checkVisibility()", 4) and q("document.getElementById('plant-now').innerText") == "Choose your next flower", f"{v}: then it asks which flower you want next")
         check(ok and len(after["history"]) == len(was["history"]) + 1 and after["coins"] > now["coins"] and after["farm"]["pantry"]["honey"] == now["farm"]["pantry"].get("honey", 0) + 1 and grew, f"{v}: and it blooms (+{after['coins'] - now['coins']} coins, 1 honey)")
 
     errs = [f"{pages[e['sessionId']]}: " + e["params"]["exceptionDetails"].get("exception", {}).get("description", "")[:300] for e in c.events if e.get("method") == "Runtime.exceptionThrown" and e.get("sessionId") in pages]
